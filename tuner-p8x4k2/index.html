@@ -127,7 +127,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer>A4 = 440 Hz · v4</footer>
+<footer>A4 = 440 Hz · v5</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -173,6 +173,7 @@ $('tabMetro').onclick = () => showTab(true);
 const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 let tunerOn = false, audioCtx = null, analyser = null, micStream = null, rafId = null;
 let trackReader = null, tunerGen = 0;
+let recorder = null, recorderTimer = null, recorderActive = false;
 let freqHistory = [], lastHeard = 0;
 const buf = new Float32Array(4096);
 
@@ -208,9 +209,18 @@ async function startTuner() {
   // Installed PWAs get autoplay privilege; retry briefly in case it kicks in after load.
   let tries = 0;
   const retry = setInterval(() => {
-    if (!audioCtx || audioCtx.state === 'running' || ++tries > 20) clearInterval(retry);
-    else audioCtx.resume().catch(() => {});
+    if (!audioCtx || audioCtx.state === 'running' || ++tries > 20) {
+      clearInterval(retry);
+      if (audioCtx && audioCtx.state === 'running') stopRecorderLoop();
+    } else audioCtx.resume().catch(() => {});
   }, 250);
+  // Chrome blocks AudioContext until a tap even in an installed PWA on some
+  // devices. MediaRecorder has no such restriction, so use short recorded
+  // clips for tuning until the first tap unlocks real-time audio.
+  setTimeout(() => {
+    if (gen === tunerGen && tunerOn && audioCtx && audioCtx.state !== 'running')
+      startRecorderLoop(gen);
+  }, 350);
   const src = audioCtx.createMediaStreamSource(micStream);
   analyser = audioCtx.createAnalyser();
   analyser.fftSize = 4096;
@@ -247,9 +257,49 @@ async function readTrackFrames(gen) {
   } catch (e) { /* reader cancelled on stop */ }
 }
 
+function startRecorderLoop(gen) {
+  if (recorderActive || !window.MediaRecorder || !micStream) return;
+  recorderActive = true;
+  recorderCycle(gen);
+}
+function stopRecorderLoop() {
+  recorderActive = false;
+  if (recorderTimer) clearTimeout(recorderTimer);
+  if (recorder && recorder.state === 'recording') { try { recorder.stop(); } catch (e) {} }
+  recorder = null;
+}
+function recorderCycle(gen) {
+  if (!recorderActive || gen !== tunerGen || !micStream) return;
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', '']
+    .find(m => !m || MediaRecorder.isTypeSupported(m));
+  let rec;
+  try {
+    rec = new MediaRecorder(micStream,
+      mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+  } catch (e) { recorderActive = false; return; }
+  recorder = rec;
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    if (recorderActive && gen === tunerGen) recorderCycle(gen);
+    if (!chunks.length || gen !== tunerGen) return;
+    try {
+      const ab = await new Blob(chunks).arrayBuffer();
+      const off = new OfflineAudioContext(1, 1, 48000);
+      const decoded = await off.decodeAudioData(ab);
+      const data = decoded.getChannelData(0);
+      if (data.length >= 4096 && gen === tunerGen)
+        processSamples(data.subarray(data.length - 4096), decoded.sampleRate, true);
+    } catch (e) {}
+  };
+  try { rec.start(); } catch (e) { recorderActive = false; return; }
+  recorderTimer = setTimeout(() => { try { rec.stop(); } catch (e) {} }, 180);
+}
+
 function stopTuner() {
   tunerOn = false;
   tunerGen++;
+  stopRecorderLoop();
   if (rafId) cancelAnimationFrame(rafId);
   if (trackReader) { trackReader.cancel().catch(() => {}); trackReader = null; }
   if (micStream) micStream.getTracks().forEach(t => t.stop());
@@ -270,7 +320,7 @@ function loopTuner(gen) {
   processSamples(buf, audioCtx.sampleRate);
 }
 
-function processSamples(samples, sampleRate) {
+function processSamples(samples, sampleRate, noSmooth) {
   const r = yinPitch(samples, sampleRate);
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
   const now = performance.now();
@@ -281,7 +331,7 @@ function processSamples(samples, sampleRate) {
     freqHistory.push(r.freq);
     if (freqHistory.length > 3) freqHistory.shift();
     const sorted = [...freqHistory].sort((a, b) => a - b);
-    const freq = sorted[Math.floor(sorted.length / 2)];
+    const freq = noSmooth ? r.freq : sorted[Math.floor(sorted.length / 2)];
     const midi = 69 + 12 * Math.log2(freq / 440);
     const nearest = Math.round(midi);
     const cents = Math.round((midi - nearest) * 100);
@@ -305,7 +355,8 @@ function processSamples(samples, sampleRate) {
 // Auto-start on open; tap is only a fallback if the browser blocks audio.
 window.addEventListener('pageshow', () => { if (audioCtx) audioCtx.resume().catch(() => {}); });
 document.addEventListener('pointerdown', () => {
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioCtx && audioCtx.state === 'suspended')
+    audioCtx.resume().then(() => stopRecorderLoop()).catch(() => {});
   if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
 });
 
