@@ -13,7 +13,8 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; background:#14161a; color:#f2f3f5; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
          min-height:100dvh; display:flex; flex-direction:column; align-items:center; }
-  main { width:100%; max-width:520px; padding:12px 20px 16px; flex:1; display:flex; flex-direction:column; }
+  main { width:100%; max-width:520px; flex:1; display:flex; flex-direction:column;
+         padding:calc(12px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .tabs { display:flex; background:#22252c; border-radius:14px; padding:4px; margin-bottom:12px; }
   .tabs button { flex:1; border:0; background:transparent; color:#9aa1ad; font-size:18px; font-weight:600;
                  padding:10px 0; border-radius:10px; cursor:pointer; }
@@ -72,7 +73,7 @@
   .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:16px 0; font-size:21px;
             font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
   .bigBtn.stop { background:#e5484d; color:#fff; }
-  footer { color:#4a4f59; font-size:12px; padding:10px; }
+  footer { color:#4a4f59; font-size:12px; padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
 </style>
 </head>
 <body>
@@ -127,7 +128,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · v8</footer>
+<footer id="ver">A4 = 440 Hz · v9</footer>
 
 <script src="pitch.js"></script>
 <script>
