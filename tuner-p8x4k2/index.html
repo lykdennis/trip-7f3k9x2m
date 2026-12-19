@@ -127,7 +127,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer>A4 = 440 Hz · v6</footer>
+<footer id="ver">A4 = 440 Hz · v7</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -397,6 +397,7 @@ function renderMetro() {
       settings.subdiv = n;
       settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
       persist(); renderMetro();
+$('ver').textContent += window.AndroidTuner ? ' · native' : ' · web';
 startTuner();
     };
     chips.appendChild(b);
