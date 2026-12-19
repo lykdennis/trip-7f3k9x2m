@@ -84,7 +84,7 @@
 
   <section id="panelTuner" class="active">
     <div id="note" class="dim">--</div>
-    <div id="centsText">彈一條弦…</div>
+    <div id="centsText"></div>
     <div class="gauge">
       <div class="track"></div>
       <div class="tick" style="left:10%"></div><div class="tick" style="left:30%"></div>
@@ -98,7 +98,7 @@
       <label>輸入音量</label>
       <div class="level"><div id="levelBar"></div></div>
     </div>
-    <div class="hint">手機放近結他，逐條弦彈。綠色線對正、變綠即係準（±3 cents 內）。</div>
+    <div class="hint">手機放近結他。綠色線對正、變綠即係準（±3 cents 內）。</div>
   </section>
 
   <section id="panelMetro">
@@ -172,10 +172,13 @@ $('tabMetro').onclick = () => showTab(true);
 /* ---------- Tuner ---------- */
 const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 let tunerOn = false, audioCtx = null, analyser = null, micStream = null, rafId = null;
+let trackReader = null, tunerGen = 0;
 let freqHistory = [], lastHeard = 0;
 const buf = new Float32Array(4096);
 
 async function startTuner() {
+  if (tunerOn) return;
+  const gen = ++tunerGen;
   try {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
@@ -184,39 +187,89 @@ async function startTuner() {
     $('centsText').textContent = '用唔到咪高峰，㩒一下畫面再試';
     return;
   }
+  if (gen !== tunerGen) { micStream.getTracks().forEach(t => t.stop()); return; }
+  tunerOn = true;
+  keepAwake(true);
+
+  // Preferred path: read raw mic frames directly. This needs no user tap,
+  // unlike AudioContext which Chrome keeps suspended until a gesture.
+  const track = micStream.getAudioTracks()[0];
+  if (window.MediaStreamTrackProcessor && track) {
+    try {
+      const processor = new MediaStreamTrackProcessor({ track });
+      trackReader = processor.readable.getReader();
+      readTrackFrames(gen);
+      return;
+    } catch (e) { trackReader = null; }
+  }
+  // Fallback: AnalyserNode (may need one tap to resume the context).
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  await audioCtx.resume();
+  audioCtx.resume().catch(() => {});
   const src = audioCtx.createMediaStreamSource(micStream);
   analyser = audioCtx.createAnalyser();
   analyser.fftSize = 4096;
   src.connect(analyser);
-  tunerOn = true;
-  keepAwake(true);
-  loopTuner();
+  loopTuner(gen);
 }
+
+async function readTrackFrames(gen) {
+  const ring = new Float32Array(4096);
+  let filled = 0, sinceRun = 0;
+  try {
+    while (gen === tunerGen) {
+      const { value: frame, done } = await trackReader.read();
+      if (done) break;
+      if (!frame) continue;
+      const n = frame.numberOfFrames, sr = frame.sampleRate;
+      const tmp = new Float32Array(n);
+      try { frame.copyTo(tmp, { planeIndex: 0, format: 'f32-planar' }); } catch (e) {}
+      frame.close();
+      if (n >= ring.length) {
+        ring.set(tmp.subarray(n - ring.length));
+        filled = ring.length;
+      } else {
+        ring.copyWithin(0, n);
+        ring.set(tmp, ring.length - n);
+        filled = Math.min(ring.length, filled + n);
+      }
+      sinceRun += n;
+      if (filled >= ring.length && sinceRun >= 1024) {
+        sinceRun = 0;
+        processSamples(ring, sr);
+      }
+    }
+  } catch (e) { /* reader cancelled on stop */ }
+}
+
 function stopTuner() {
   tunerOn = false;
+  tunerGen++;
   if (rafId) cancelAnimationFrame(rafId);
+  if (trackReader) { trackReader.cancel().catch(() => {}); trackReader = null; }
   if (micStream) micStream.getTracks().forEach(t => t.stop());
   micStream = null; analyser = null; freqHistory = [];
   $('note').className = 'dim'; $('note').textContent = '--';
-  $('centsText').textContent = '彈一條弦…';
+  $('centsText').textContent = '';
   $('centsText').className = '';
   $('freqText').textContent = '';
   $('levelBar').style.width = '0%';
   $('needle').style.left = '50%';
   if (!metroOn) keepAwake(false);
 }
-function loopTuner() {
-  if (!tunerOn) return;
-  rafId = requestAnimationFrame(loopTuner);
+
+function loopTuner(gen) {
+  if (!tunerOn || gen !== tunerGen) return;
+  rafId = requestAnimationFrame(() => loopTuner(gen));
   analyser.getFloatTimeDomainData(buf);
-  const r = yinPitch(buf, audioCtx.sampleRate);
+  processSamples(buf, audioCtx.sampleRate);
+}
+
+function processSamples(samples, sampleRate) {
+  const r = yinPitch(samples, sampleRate);
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
   const now = performance.now();
   if (r.freq > 0 && r.confidence > 0.75) {
     lastHeard = now;
-    // Median of last 3, reset on big jumps (new string).
     if (freqHistory.length && Math.abs(1200 * Math.log2(r.freq / freqHistory[freqHistory.length - 1])) > 150)
       freqHistory = [];
     freqHistory.push(r.freq);
@@ -238,11 +291,12 @@ function loopTuner() {
     $('needle').style.background = good ? '#3ddc84' : '#f2f3f5';
   } else if (now - lastHeard > 1500 && lastHeard) {
     $('note').classList.add('dim');
-    $('centsText').textContent = '彈一條弦…';
+    $('centsText').textContent = '';
     $('centsText').className = '';
   }
 }
-// Auto-start on open; if the browser blocks audio until a tap, first tap resumes it.
+
+// Auto-start on open; tap is only a fallback if the browser blocks audio.
 document.addEventListener('pointerdown', () => {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
