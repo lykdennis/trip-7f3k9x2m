@@ -127,7 +127,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · v7</footer>
+<footer id="ver">A4 = 440 Hz · v8</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -336,6 +336,7 @@ function processSamples(samples, sampleRate, noSmooth) {
   processPitch(yinPitch(samples, sampleRate), noSmooth);
 }
 window.__nativePitch = (freq, confidence, rms) => {
+  if (!tunerOn && $('panelTuner').classList.contains('active')) tunerOn = true;
   if (tunerOn) processPitch({ freq, confidence, rms });
 };
 window.__retryTuner = () => {
@@ -397,9 +398,6 @@ function renderMetro() {
       settings.subdiv = n;
       settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
       persist(); renderMetro();
-$('ver').textContent += window.AndroidTuner ? ' · native'
-  : navigator.userAgent.includes('GuitarToolApp') ? ' · app-no-bridge' : ' · web';
-startTuner();
     };
     chips.appendChild(b);
   }
@@ -500,6 +498,9 @@ function stopMetro() {
 $('metroBtn').onclick = () => metroOn ? stopMetro() : startMetro();
 
 renderMetro();
+$('ver').textContent += window.AndroidTuner ? ' · native'
+  : navigator.userAgent.includes('GuitarToolApp') ? ' · app-no-bridge' : ' · web';
+startTuner();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
