@@ -13,10 +13,10 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; background:#14161a; color:#f2f3f5; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
          min-height:100dvh; display:flex; flex-direction:column; align-items:center; }
-  main { width:100%; max-width:520px; padding:16px 20px 32px; flex:1; display:flex; flex-direction:column; }
-  .tabs { display:flex; background:#22252c; border-radius:14px; padding:4px; margin-bottom:20px; }
+  main { width:100%; max-width:520px; padding:12px 20px 16px; flex:1; display:flex; flex-direction:column; }
+  .tabs { display:flex; background:#22252c; border-radius:14px; padding:4px; margin-bottom:12px; }
   .tabs button { flex:1; border:0; background:transparent; color:#9aa1ad; font-size:18px; font-weight:600;
-                 padding:12px 0; border-radius:10px; cursor:pointer; }
+                 padding:10px 0; border-radius:10px; cursor:pointer; }
   .tabs button.active { background:#f2f3f5; color:#14161a; }
   section { display:none; flex-direction:column; align-items:center; flex:1; }
   section.active { display:flex; }
@@ -40,36 +40,36 @@
   #levelBar { height:100%; width:0%; background:#ffb020; border-radius:4px; transition:width .06s linear; }
   .hint { color:#6b7280; font-size:14px; text-align:center; margin-top:16px; line-height:1.6; }
   /* Metronome */
-  #bpm { font-size:104px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
-  #bpmLabel { color:#9aa1ad; font-size:16px; letter-spacing:2px; margin-bottom:8px; }
-  .bpmRow { display:flex; align-items:center; gap:14px; width:100%; margin:10px 0; }
-  .round { width:56px; height:56px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5;
+  #bpm { font-size:68px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  #bpmLabel { color:#9aa1ad; font-size:14px; letter-spacing:2px; margin-bottom:2px; }
+  .bpmRow { display:flex; align-items:center; gap:12px; width:100%; margin:4px 0; }
+  .round { width:48px; height:48px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5;
            font-size:28px; cursor:pointer; flex:none; }
   .round:active { background:#2c3038; }
   input[type=range] { flex:1; accent-color:#ffb020; height:36px; }
   #tapBtn { border:0; background:#22252c; color:#f2f3f5; font-size:17px; font-weight:600;
-            padding:12px 28px; border-radius:12px; cursor:pointer; margin:6px 0 18px; }
+            padding:9px 24px; border-radius:12px; cursor:pointer; margin:4px 0 6px; }
   #tapBtn:active { background:#2c3038; }
-  .rowLabel { align-self:flex-start; color:#9aa1ad; font-size:15px; font-weight:600; margin:14px 0 8px; }
+  .rowLabel { align-self:flex-start; color:#9aa1ad; font-size:14px; font-weight:600; margin:10px 0 6px; }
   .stepper { display:flex; align-items:center; gap:18px; }
-  .stepper .val { font-size:30px; font-weight:700; min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
-  .stepper button { width:48px; height:48px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5; font-size:24px; cursor:pointer; }
+  .stepper .val { font-size:26px; font-weight:700; min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
+  .stepper button { width:42px; height:42px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5; font-size:24px; cursor:pointer; }
   .chips { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
-  .chips button { width:52px; height:52px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
+  .chips button { width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
                   font-size:20px; font-weight:700; cursor:pointer; }
   .chips button.active { background:#ffb020; color:#14161a; }
-  #pattern { display:flex; gap:10px; justify-content:center; min-height:56px; align-items:center; }
+  #pattern { display:flex; gap:8px; justify-content:center; min-height:44px; align-items:center; }
   #pattern button { border:0; background:transparent; cursor:pointer; padding:6px; }
   #pattern .dot { display:block; border-radius:50%; margin:0 auto; }
-  #pattern .accent .dot { width:34px; height:34px; background:#ffb020; }
+  #pattern .accent .dot { width:30px; height:30px; background:#ffb020; }
   #pattern .normal .dot { width:24px; height:24px; background:#8b929e; }
   #pattern .mute .dot { width:24px; height:24px; background:transparent; border:2px solid #4a4f59; }
   .legend { color:#6b7280; font-size:13px; margin-top:2px; }
-  #beatDots { display:flex; gap:10px; justify-content:center; margin:20px 0 4px; min-height:18px; }
+  #beatDots { display:flex; gap:10px; justify-content:center; margin:12px 0 4px; min-height:16px; }
   #beatDots span { width:14px; height:14px; border-radius:50%; background:#2c3038; }
   #beatDots span.on { background:#3ddc84; }
   #beatDots span.on.first { background:#ffb020; }
-  .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:20px 0; font-size:22px;
+  .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:16px 0; font-size:21px;
             font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
   .bigBtn.stop { background:#e5484d; color:#fff; }
   footer { color:#4a4f59; font-size:12px; padding:10px; }
@@ -84,7 +84,7 @@
 
   <section id="panelTuner" class="active">
     <div id="note" class="dim">--</div>
-    <div id="centsText">㩒下面開始，彈一條弦</div>
+    <div id="centsText">彈一條弦…</div>
     <div class="gauge">
       <div class="track"></div>
       <div class="tick" style="left:10%"></div><div class="tick" style="left:30%"></div>
@@ -99,7 +99,6 @@
       <div class="level"><div id="levelBar"></div></div>
     </div>
     <div class="hint">手機放近結他，逐條弦彈。綠色線對正、變綠即係準（±3 cents 內）。</div>
-    <button id="tunerBtn" class="bigBtn">開始 Tuner</button>
   </section>
 
   <section id="panelMetro">
@@ -139,6 +138,7 @@ const store = {
   save(s) { try { localStorage.setItem('gt-settings', JSON.stringify(s)); } catch {} }
 };
 const settings = Object.assign({ bpm: 80, beats: 4, subdiv: 1, pattern: [2] }, store.load());
+settings.subdiv = Math.max(1, Math.min(6, settings.subdiv || 1));
 if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.subdiv)
   settings.pattern = Array.from({ length: settings.subdiv }, (_, i) => i === 0 ? 2 : 1);
 const persist = () => store.save(settings);
@@ -164,7 +164,7 @@ function showTab(metro) {
   $('panelTuner').classList.toggle('active', !metro);
   $('panelMetro').classList.toggle('active', metro);
   if (metro && tunerOn) stopTuner();
-  if (!metro && metroOn) stopMetro();
+  if (!metro) { if (metroOn) stopMetro(); if (!tunerOn) startTuner(); }
 }
 $('tabTuner').onclick = () => showTab(false);
 $('tabMetro').onclick = () => showTab(true);
@@ -181,7 +181,7 @@ async function startTuner() {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
   } catch (e) {
-    $('centsText').textContent = '用唔到咪高峰，請允許權限再試';
+    $('centsText').textContent = '用唔到咪高峰，㩒一下畫面再試';
     return;
   }
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -191,8 +191,6 @@ async function startTuner() {
   analyser.fftSize = 4096;
   src.connect(analyser);
   tunerOn = true;
-  $('tunerBtn').textContent = '停止 Tuner';
-  $('tunerBtn').classList.add('stop');
   keepAwake(true);
   loopTuner();
 }
@@ -201,10 +199,8 @@ function stopTuner() {
   if (rafId) cancelAnimationFrame(rafId);
   if (micStream) micStream.getTracks().forEach(t => t.stop());
   micStream = null; analyser = null; freqHistory = [];
-  $('tunerBtn').textContent = '開始 Tuner';
-  $('tunerBtn').classList.remove('stop');
   $('note').className = 'dim'; $('note').textContent = '--';
-  $('centsText').textContent = '㩒下面開始，彈一條弦';
+  $('centsText').textContent = '彈一條弦…';
   $('centsText').className = '';
   $('freqText').textContent = '';
   $('levelBar').style.width = '0%';
@@ -246,7 +242,11 @@ function loopTuner() {
     $('centsText').className = '';
   }
 }
-$('tunerBtn').onclick = () => tunerOn ? stopTuner() : startTuner();
+// Auto-start on open; if the browser blocks audio until a tap, first tap resumes it.
+document.addEventListener('pointerdown', () => {
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
+});
 
 /* ---------- Metronome ---------- */
 let metroOn = false, metroCtx = null, masterGain = null;
@@ -257,7 +257,7 @@ function renderMetro() {
   $('bpmSlider').value = settings.bpm;
   $('beatsVal').textContent = settings.beats;
   const chips = $('subChips'); chips.innerHTML = '';
-  for (let n = 1; n <= 8; n++) {
+  for (let n = 1; n <= 6; n++) {
     const b = document.createElement('button');
     b.textContent = n;
     b.className = n === settings.subdiv ? 'active' : '';
@@ -265,6 +265,7 @@ function renderMetro() {
       settings.subdiv = n;
       settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
       persist(); renderMetro();
+startTuner();
     };
     chips.appendChild(b);
   }
