@@ -316,6 +316,24 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
 .btn.map-btn{border-color:var(--teal);color:var(--teal)}
 .cat-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;
   margin-right:6px;vertical-align:-1px}
+.cat-row{display:flex;gap:8px;flex-wrap:wrap}
+.cat-row select{flex:1;min-width:140px}
+.cat-row .btn{flex:none;white-space:nowrap}
+.cat-add{margin-top:10px;border:1.5px dashed var(--line);border-radius:12px;padding:12px}
+.cat-add[hidden]{display:none}
+.cat-color-label{font-weight:800;font-size:.9rem;margin:12px 0 6px}
+.cat-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.cat-swatch{width:38px;height:38px;border-radius:50%;border:2px solid transparent;
+  padding:0;cursor:pointer;color:#fff;font-weight:900;font-size:1rem;line-height:1;
+  text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.cat-swatch[aria-checked="true"]{border-color:var(--ink);
+  box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.cat-add-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.field label.cat-custom-color{display:inline-flex;align-items:center;gap:8px;
+  font-weight:700;margin:0;cursor:pointer}
+.field .cat-custom-color input[type="color"]{width:46px;min-height:38px;height:38px;
+  padding:2px;cursor:pointer}
+.cat-add-actions .btn{margin-left:auto}
 .pill.unlocated{background:var(--amber-bg);color:var(--amber)}
 .pill.locating{background:var(--grey-bg);color:var(--muted)}
 .key-row{display:flex;gap:8px;flex-wrap:wrap}
@@ -573,16 +591,29 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
       <div class="field-hint" id="wCoordHint" aria-live="polite"></div></div>
     <div class="field"><label for="wName">名稱（可唔填，可自己改）</label>
       <input id="wName" placeholder="貼短連結／分享文字／長連結後會自動填；可自己改名，改咗唔會俾系統覆蓋"></div>
+    <div class="field"><label for="wCat">分類</label>
+      <div class="cat-row">
+        <select id="wCat"><option>景點</option><option>餐飲</option><option>購物</option><option>住宿</option><option>其他</option></select>
+        <button type="button" class="btn" id="wCatAddToggle" aria-expanded="false" aria-controls="wCatAddPanel">＋ 新增分類</button>
+      </div>
+      <div class="cat-add" id="wCatAddPanel" hidden>
+        <label for="wCatNewName">新分類名稱</label>
+        <input id="wCatNewName" maxlength="16" autocomplete="off" placeholder="例如：手信、藥妝、影相位">
+        <div class="cat-color-label" id="wCatColorLabel">分類顏色（清單標籤同地圖 pin 會跟呢隻色）</div>
+        <div class="cat-swatches" id="wCatSwatches" role="radiogroup" aria-labelledby="wCatColorLabel"></div>
+        <div class="cat-add-actions">
+          <label class="cat-custom-color">自訂顏色 <input type="color" id="wCatColorInput" value="#e91e63" aria-label="自訂分類顏色"></label>
+          <button type="button" class="btn primary small" id="wCatAddBtn">加入分類</button>
+        </div>
+      </div>
+      <div class="field-hint" id="wCatHint" aria-live="polite" hidden></div>
+    </div>
+    <div class="field"><label for="wArea">邊日去／地區（可唔揀）</label><select id="wArea"></select></div>
     <div class="frow">
       <div class="field"><label for="wDate">日期（可唔揀；清單按日期排序）</label>
         <input id="wDate" type="date"></div>
-      <div class="field"><label for="wCat">分類</label>
-        <select id="wCat"><option>景點</option><option>餐飲</option><option>購物</option><option>住宿</option><option>其他</option></select></div>
-    </div>
-    <div class="frow">
       <div class="field"><label for="wPri">優先次序</label>
         <select id="wPri"><option>高</option><option selected>中</option><option>低</option></select></div>
-      <div class="field"><label for="wArea">邊日去／地區（可唔揀）</label><select id="wArea"></select></div>
     </div>
     <div class="field"><label for="wNote">Remarks</label><textarea id="wNote" placeholder="想食咩、幾點開門、要唔要訂位…"></textarea></div>
     <div class="form-actions">
@@ -2054,6 +2085,7 @@ function resolveShortLink(raw){
 }
 /* Wishlist（本機儲存不變，同一條 key）：
    分類 景點／餐飲／購物／住宿／其他（舊分類 餐廳→餐飲、商店→購物）；
+   用家可自訂分類名同顏色，存本機，清單標籤／篩選／地圖 pin 跟色；
    新增日期欄，清單按日期排序（有日期先、早先、無日期最後）；
    座標由連結本機抽取；短連結經解析器解析 exact 名同座標存本機
    （geoSource="short-link"、geoLink=短連結，改名唔會令座標失效）；
@@ -2064,10 +2096,79 @@ var WISH_CATS=["景點","餐飲","購物","住宿","其他"];
 var WISH_CAT_COLORS={"景點":"#1e7d6b","餐飲":"#d84a35","購物":"#7c4dbd",
   "住宿":"#b97a12","其他":"#5b6b82"};
 var WISH_CAT_LEGACY={"餐廳":"餐飲","商店":"購物"};
-function wishCat(w){
-  var c=w&&w.cat?String(w.cat):"其他";
+/* 自訂分類（名＋顏色）只存本機，同 wishlist 一樣唔會俾其他人睇到 */
+var WISH_CUSTOM_CATS_KEY="jp2027-share-wishlist-cats-v1";
+var WISH_CAT_FALLBACK_COLOR="#5b6b82";
+function validCatColor(c){
+  return /^#[0-9a-f]{6}$/i.test(c||"")?String(c).toLowerCase():null;
+}
+var wishCustomCats=store.get(WISH_CUSTOM_CATS_KEY,[]);
+if(!Array.isArray(wishCustomCats))wishCustomCats=[];
+wishCustomCats=wishCustomCats.filter(function(c,i,arr){
+  if(!c||typeof c.name!=="string")return false;
+  var name=c.name.trim();
+  if(!name||WISH_CATS.indexOf(name)>-1)return false;
+  return arr.findIndex(function(x){return x&&typeof x.name==="string"&&
+    x.name.trim()===name;})===i;
+}).map(function(c){
+  return {name:c.name.trim(),
+    color:validCatColor(c.color)||WISH_CAT_FALLBACK_COLOR};
+});
+function saveWishCustomCats(){store.set(WISH_CUSTOM_CATS_KEY,wishCustomCats);}
+function wishCatName(raw){
+  var c=raw?String(raw).trim():"";
   if(WISH_CAT_LEGACY[c])c=WISH_CAT_LEGACY[c];
-  return WISH_CATS.indexOf(c)>-1?c:"其他";
+  return c||"其他";
+}
+function wishCat(w){return wishCatName(w&&w.cat);}
+/* 全部可用分類：預設＋自訂＋地點已經用緊但自訂清單冇咗嘅（保留返，
+   唔好將地點分類靜靜雞改做「其他」） */
+function allWishCats(){
+  var cats=WISH_CATS.slice();
+  wishCustomCats.forEach(function(c){
+    if(cats.indexOf(c.name)<0)cats.push(c.name);});
+  if(Array.isArray(wishlist))wishlist.forEach(function(w){
+    var c=wishCat(w);if(cats.indexOf(c)<0)cats.push(c);});
+  return cats;
+}
+function wishCatColor(cat){
+  var c=wishCatName(cat);
+  if(WISH_CAT_COLORS[c])return WISH_CAT_COLORS[c];
+  for(var i=0;i<wishCustomCats.length;i++)
+    if(wishCustomCats[i].name===c)return wishCustomCats[i].color;
+  return WISH_CAT_FALLBACK_COLOR;
+}
+/* 表單分類下拉：預設＋自訂，保留而家揀緊嗰個 */
+function renderWishCatOptions(selected){
+  var sel=document.getElementById("wCat");if(!sel)return;
+  var cats=allWishCats();
+  var current=selected||sel.value;
+  sel.innerHTML="";
+  cats.forEach(function(c){
+    var o=document.createElement("option");
+    o.value=c;o.textContent=c;sel.appendChild(o);
+  });
+  sel.value=cats.indexOf(current)>-1?current:"景點";
+}
+/* 清單分類篩選 chips：跟分類清單同顏色走 */
+function renderWishChips(){
+  var box=document.getElementById("wishChips");if(!box)return;
+  var cats=allWishCats();
+  if(wishFilter!=="all"&&cats.indexOf(wishFilter)<0)wishFilter="all";
+  var html='<button data-filter="all" aria-pressed="'+
+    (wishFilter==="all")+'">全部</button>';
+  cats.forEach(function(c){
+    html+='<button data-filter="'+esc(c)+'" aria-pressed="'+
+      (wishFilter===c)+'"><span class="cat-dot" style="background:'+
+      wishCatColor(c)+'"></span>'+esc(c)+"</button>";
+  });
+  box.innerHTML=html;
+  box.querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click",function(){
+      wishFilter=b.dataset.filter;
+      renderWishChips();renderWish();
+    });
+  });
 }
 function wishDateValue(w){
   /* 日期欄 YYYY-MM-DD；舊資料冇日期但「邊日去」揀咗 1/xx，就用嗰日 */
@@ -2386,7 +2487,7 @@ function renderWish(){
     return '<article class="wish-card'+(w.visited?" visited":"")+'">'+
       '<div class="wish-top"><span class="ttl'+(w.name?"":" pending")+'">'+esc(displayName)+'</span>'+priPill(w.pri)+"</div>"+
       '<div class="wish-meta">'+(dateLabel?esc(dateLabel)+" · ":"")+
-      '<span class="cat-dot" style="background:'+WISH_CAT_COLORS[cat]+'"></span>'+esc(cat)+
+      '<span class="cat-dot" style="background:'+wishCatColor(cat)+'"></span>'+esc(cat)+
       (w.area?" · "+esc(w.area):"")+
       (isAutoLocating(w)?' <span class="pill locating">定位中…</span>'
         :(coords?"":' <span class="pill unlocated">未定位</span>'))+"</div>"+
@@ -2407,6 +2508,7 @@ function renderWish(){
     if(el.dataset.act==="edit")el.addEventListener("click",function(){
       var w=wishlist.filter(function(x){return x.id===id;})[0];if(!w)return;
       editingId=id;resetFormResolveState();setLinkHint("");setCoordHint("");
+      closeCatAddPanel();renderWishCatOptions(wishCat(w));
       /* 已有地點名視作用家自己嘅名，解析器唔覆蓋；
          已有 exact 座標就種入表單，儲存嗰陣照保留 */
       nameUserEdited=!!(w.name&&String(w.name).trim());
@@ -2436,14 +2538,16 @@ function renderWish(){
 }
 document.getElementById("wishAddBtn").addEventListener("click",function(){
   editingId=null;resetFormResolveState();setLinkHint("");setCoordHint("");
-  clearLegacyAreaOptions();wishForm.reset();
+  clearLegacyAreaOptions();wishForm.reset();closeCatAddPanel();
+  renderWishCatOptions();
   document.getElementById("wishFormTitle").textContent="加地點";
   wishForm.classList.toggle("open");
   if(wishForm.classList.contains("open"))wLinkInput.focus();
 });
 document.getElementById("wishCancelBtn").addEventListener("click",function(){
   wishForm.classList.remove("open");editingId=null;resetFormResolveState();
-  setLinkHint("");setCoordHint("");wishForm.reset();
+  setLinkHint("");setCoordHint("");wishForm.reset();closeCatAddPanel();
+  renderWishCatOptions();
 });
 wishForm.addEventListener("submit",function(e){
   e.preventDefault();
@@ -2499,17 +2603,102 @@ wishForm.addEventListener("submit",function(e){
   if(canonical&&!coords&&!resolved&&
      !(keepGeo&&existing.geoSource==="short-link"))
     backgroundResolveWish(savedId,link);
-  clearLegacyAreaOptions();wishForm.reset();
+  clearLegacyAreaOptions();wishForm.reset();closeCatAddPanel();
+  renderWishCatOptions();
   wishForm.classList.remove("open");saveWish();
 });
-document.querySelectorAll("#wishChips button").forEach(function(b){
-  b.addEventListener("click",function(){
-    wishFilter=b.dataset.filter;
-    document.querySelectorAll("#wishChips button").forEach(function(x){
-      x.setAttribute("aria-pressed",x===b?"true":"false");});
-    renderWish();
+/* 新增自訂分類：打名＋揀顏色（色板或者自訂色），存本機；
+   同名自訂分類再加一次就係改顏色。 */
+var WISH_CAT_SWATCHES=["#e91e63","#d84a35","#e67e22","#b97a12","#2e9e4f",
+  "#1e7d6b","#1593a8","#2470c9","#39448c","#7c4dbd","#a03d63","#5b6b82"];
+var wCatSelectedColor="#e91e63";
+var wCatAddPanel=document.getElementById("wCatAddPanel"),
+    wCatAddToggle=document.getElementById("wCatAddToggle"),
+    wCatNewName=document.getElementById("wCatNewName"),
+    wCatColorInput=document.getElementById("wCatColorInput"),
+    wCatHint=document.getElementById("wCatHint");
+function setCatHint(text,cls){
+  wCatHint.textContent=text||"";
+  wCatHint.className="field-hint"+(cls?" "+cls:"");
+  wCatHint.hidden=!text;
+}
+function setCatColor(color){
+  var c=validCatColor(color);if(!c)return;
+  wCatSelectedColor=c;
+  wCatColorInput.value=c;
+  document.querySelectorAll("#wCatSwatches .cat-swatch").forEach(function(b){
+    var on=b.dataset.color===c;
+    b.setAttribute("aria-checked",on?"true":"false");
+    b.textContent=on?"✓":"";
   });
+}
+function renderCatSwatches(){
+  var box=document.getElementById("wCatSwatches");
+  box.innerHTML=WISH_CAT_SWATCHES.map(function(c){
+    return '<button type="button" class="cat-swatch" role="radio" '+
+      'aria-checked="false" aria-label="分類顏色 '+c+'" data-color="'+c+
+      '" style="background:'+c+'"></button>';
+  }).join("");
+  box.querySelectorAll(".cat-swatch").forEach(function(b){
+    b.addEventListener("click",function(){setCatColor(b.dataset.color);});
+  });
+  setCatColor(wCatSelectedColor);
+}
+function closeCatAddPanel(){
+  wCatAddPanel.hidden=true;
+  wCatAddToggle.setAttribute("aria-expanded","false");
+  wCatAddToggle.textContent="＋ 新增分類";
+  wCatNewName.value="";
+  setCatHint("");
+}
+wCatAddToggle.addEventListener("click",function(){
+  var open=wCatAddPanel.hidden;
+  if(open){
+    wCatAddPanel.hidden=false;
+    wCatAddToggle.setAttribute("aria-expanded","true");
+    wCatAddToggle.textContent="收起";
+    setCatHint("");
+    wCatNewName.focus();
+  }else closeCatAddPanel();
 });
+wCatColorInput.addEventListener("input",function(){
+  setCatColor(wCatColorInput.value);});
+function addWishCategory(){
+  var name=wCatNewName.value.trim().replace(/\s+/g," ");
+  if(!name){
+    setCatHint("打個新分類名先，例如「手信」。","warn");
+    wCatNewName.focus();return;
+  }
+  if(WISH_CATS.indexOf(name)>-1){
+    renderWishCatOptions(name);
+    closeCatAddPanel();
+    setCatHint("「"+name+"」已經係預設分類，幫你揀咗。","ok");
+    return;
+  }
+  var existing=wishCustomCats.filter(function(c){return c.name===name;})[0];
+  if(existing)existing.color=wCatSelectedColor;
+  else wishCustomCats.push({name:name,color:wCatSelectedColor});
+  saveWishCustomCats();
+  renderWishCatOptions(name);
+  renderWishChips();
+  renderWish();
+  if(typeof mapState!=="undefined"&&mapState.open){
+    renderMapFilters();renderMapListAndPins();
+  }
+  closeCatAddPanel();
+  setCatHint(existing?
+    "已更新「"+name+"」嘅顏色，清單標籤同地圖 pin 會跟新色。":
+    "已加入新分類「"+name+"」，存喺呢部機；清單標籤同地圖 pin 會用呢隻色。",
+    "ok");
+}
+document.getElementById("wCatAddBtn")
+  .addEventListener("click",addWishCategory);
+wCatNewName.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();addWishCategory();}
+});
+renderCatSwatches();
+renderWishCatOptions();
+renderWishChips();
 
 /* ---------- Wishlist 全屏地圖（Google Map Tiles API） ----------
    公開連結（例如手機 Chrome 開）嘅沙盒 CSP connect-src 會擋住
@@ -3070,11 +3259,11 @@ function renderMapFilters(){
   wishlist.forEach(function(w){var c=wishCat(w);counts[c]=(counts[c]||0)+1;});
   var html='<button data-map-filter="all" aria-pressed="'+
     (mapState.filter==="all")+'">全部 ('+wishlist.length+")</button>";
-  WISH_CATS.forEach(function(c){
-    if(!counts[c])return;
+  allWishCats().forEach(function(c){
+    if(!counts[c]&&mapState.filter!==c)return;
     html+='<button data-map-filter="'+esc(c)+'" aria-pressed="'+
       (mapState.filter===c)+'"><span class="cat-dot" style="background:'+
-      WISH_CAT_COLORS[c]+'"></span>'+esc(c)+" ("+counts[c]+")</button>";
+      wishCatColor(c)+'"></span>'+esc(c)+" ("+(counts[c]||0)+")</button>";
   });
   mapEls.filters.innerHTML=html;
   mapEls.filters.querySelectorAll("[data-map-filter]").forEach(function(b){
@@ -3105,7 +3294,7 @@ function renderMapListAndPins(){
       return '<button type="button" class="map-place'+(w.visited?" visited":"")+
         '" data-map-place="'+esc(w.id)+'" aria-current="'+
         (mapState.selectedId===w.id)+'">'+
-        '<span class="pin-dot" style="background:'+WISH_CAT_COLORS[cat]+'"></span>'+
+        '<span class="pin-dot" style="background:'+wishCatColor(cat)+'"></span>'+
         '<span class="body"><span class="name">'+esc(w.name||"未命名地點")+"</span>"+
         '<span class="meta" style="display:block">'+esc(meta)+
         (isAutoLocating(w)?' <span class="pill locating">定位中…</span>'
@@ -3129,7 +3318,7 @@ function renderMapListAndPins(){
     pin.type="button";
     pin.className="map-pin"+(w.visited?" visited":"")+
       (mapState.selectedId===w.id?" selected":"");
-    pin.style.setProperty("--pin",WISH_CAT_COLORS[cat]);
+    pin.style.setProperty("--pin",wishCatColor(cat));
     pin.setAttribute("aria-label",(w.name||"未命名地點")+"（"+cat+"）");
     pin.innerHTML="<i></i>";
     pin.addEventListener("click",function(ev){
@@ -3180,7 +3369,7 @@ function selectMapPlace(w,opts){
   mapEls.popup.innerHTML=
     '<button type="button" class="map-popup-close" aria-label="關閉地點資料">✕</button>'+
     '<div class="name"><span class="cat-dot" style="background:'+
-    WISH_CAT_COLORS[cat]+'"></span>'+esc(w.name||"未命名地點")+"</div>"+
+    wishCatColor(cat)+'"></span>'+esc(w.name||"未命名地點")+"</div>"+
     '<div class="meta">'+esc(meta)+"</div>"+
     (w.note?'<div class="meta">'+esc(w.note)+"</div>":"")+
     (link?'<div class="actions"><a href="'+esc(link)+
