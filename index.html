@@ -616,8 +616,7 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
     <h3 id="wishFormTitle">加地點</h3>
     <div class="field"><label for="wLink">Google Maps 連結／分享文字（貼短連結會自動解析 exact 地點名同座標）</label>
       <input id="wLink" type="text" inputmode="url" autocomplete="off" placeholder="貼上 maps.app.goo.gl 短連結、分享文字，或者 Google Maps 長連結">
-      <div class="field-hint" id="wLinkHint" aria-live="polite"></div>
-      <div class="field-hint" id="wCoordHint" aria-live="polite"></div></div>
+      <div class="field-hint" id="wLinkHint" aria-live="polite"></div></div>
     <div class="field"><label for="wName">名稱（可唔填，可自己改）</label>
       <input id="wName" placeholder="貼短連結／分享文字／長連結後會自動填；可自己改名，改咗唔會俾系統覆蓋"></div>
     <div class="field"><label for="wCat">分類</label>
@@ -2327,7 +2326,6 @@ var wishForm=document.getElementById("wishForm");
 var wNameInput=document.getElementById("wName"),
     wLinkInput=document.getElementById("wLink"),
     wLinkHint=document.getElementById("wLinkHint"),
-    wCoordHint=document.getElementById("wCoordHint"),
     wDateInput=document.getElementById("wDate"),
     wAreaSelect=document.getElementById("wArea");
 var autoFilledName=""; /* 上次自動填入嘅名，用嚟分係咪用家自己改過 */
@@ -2376,26 +2374,11 @@ function setLinkHint(text,cls){
   wLinkHint.textContent=text||"";
   wLinkHint.className="field-hint"+(cls?" "+cls:"");
 }
-function setCoordHint(text,cls){
-  if(!wCoordHint)return;
-  wCoordHint.textContent=text||"";
-  wCoordHint.className="field-hint"+(cls?" "+cls:"");
-}
-function syncCoordHint(raw){
-  if(!raw||!extractUrl(raw)){setCoordHint("");return;}
-  var canonical=shortLinkCanonical(raw);
-  if(extractCoords(raw))
-    setCoordHint("已由連結抽到座標，儲存後會喺地圖顯示 pin。","ok");
-  else if(canonical&&formResolved&&formResolved.link===canonical)
-    setCoordHint("已解析短連結 exact 座標，儲存後會喺地圖顯示 exact pin。","ok");
-  else if(canonical&&formResolvingLink===canonical)
-    setCoordHint("正在解析短連結 exact 座標…");
-  else if(knownCoordsForName(wNameInput.value))
-    setCoordHint("呢條連結抽唔到座標，但地點名喺已查證座標對照表入面，儲存後一樣會喺地圖顯示 pin。","ok");
-  else if(canonical)
-    setCoordHint("儲存後開地圖嗰陣會用解析器補返短連結 exact 座標出 pin；解析唔到會標「未定位」，嗰陣貼返 Google Maps 長連結（入面有 @緯度,經度 或者 !3d!4d）就定位到。","warn");
-  else
-    setCoordHint("呢條連結抽唔到座標，儲存後開地圖嗰陣會自動用地點名向 OpenStreetMap 查座標作後備，查到就出 pin；查唔到會標「未定位」，嗰陣貼返 Google Maps 長連結（瀏覽器開地點後複製網址列嗰條，入面有 @緯度,經度 或者 !3d!4d）就定位到。","warn");
+/* 連結下方只顯示一行超短狀態：解析中／✓ 已解析／簡短警告 */
+function setResolvedHint(canonical){
+  if(canonical&&!(formResolved&&formResolved.link===canonical))
+    setLinkHint("解析中…");
+  else setLinkHint("✓ 已解析","ok");
 }
 /* 表單貼短連結：用解析器解析 exact 名同座標。自動填名只喺
    名稱欄空白、或者個名係上次解析器自動填入嗰陣先做；用家
@@ -2411,8 +2394,7 @@ function maybeResolveFormShortLink(immediate){
     formResolveTimer=null;
     if(shortLinkCanonical(wLinkInput.value.trim())!==canonical)return;
     formResolvingLink=canonical;
-    setLinkHint("正在解析短連結，攞返 exact 地點名同座標…");
-    syncCoordHint(wLinkInput.value.trim());
+    setLinkHint("解析中…");
     resolveShortLink(canonical).then(function(result){
       if(formResolvingLink===canonical)formResolvingLink="";
       if(shortLinkCanonical(wLinkInput.value.trim())!==canonical)return;
@@ -2424,22 +2406,12 @@ function maybeResolveFormShortLink(immediate){
         wNameInput.value=result.name;
         autoFilledName=result.name;autoFilledKind="resolver";
         nameUserEdited=false;
-        setLinkHint("已自動用返短連結 exact 地點名「"+result.name+
-          "」，想改名直接改下面嗰欄就得，改咗唔會俾系統覆蓋。","ok");
-      }else if(result.name&&current!==result.name){
-        setLinkHint("短連結 exact 地點係「"+result.name+
-          "」，已保留你自己打嘅名，座標照用 exact 位置。","ok");
-      }else{
-        setLinkHint("已解析短連結 exact 位置。","ok");
       }
-      syncCoordHint(wLinkInput.value.trim());
+      setLinkHint("✓ 已解析","ok");
     }).catch(function(err){
       if(formResolvingLink===canonical)formResolvingLink="";
       if(shortLinkCanonical(wLinkInput.value.trim())!==canonical)return;
-      setLinkHint("短連結解析唔到 exact 地點名同座標"+
-        (err&&err.message?"（"+err.message+"）":"")+
-        "。可以照儲存，開地圖嗰陣會再試解析；或者連地點名一齊貼分享文字／貼長連結。","warn");
-      syncCoordHint(wLinkInput.value.trim());
+      setLinkHint("⚠ 解析唔到，可照儲存","warn");
     });
   }
   /* 貼上／編輯開啟即刻解析；手打連結等停低 700ms 先解析，
@@ -2449,7 +2421,7 @@ function maybeResolveFormShortLink(immediate){
 }
 function syncNameFromLink(immediate){
   var raw=wLinkInput.value.trim();
-  if(!raw){setLinkHint("");setCoordHint("");return;}
+  if(!raw){setLinkHint("");return;}
   var ex=extractUrl(raw);
   var detected=parseMapsName(raw);
   if(ex&&detected&&/\s/.test(raw))wLinkInput.value=ex.url; /* 分享文字已讀到名：欄位只留返條連結 */
@@ -2461,27 +2433,26 @@ function syncNameFromLink(immediate){
       if(!nameUserEdited||!wNameInput.value.trim()){
         wNameInput.value=detected;autoFilledName=detected;
         autoFilledKind=canonical?"share":"link";
-        setLinkHint("已自動用返地圖上嘅名「"+detected+"」，想改名直接改下面嗰欄就得。","ok");
+        setResolvedHint(canonical);
       }
     }else if(wNameInput.value.trim()!==detected){
-      setLinkHint("連結入面嘅地點名係「"+detected+"」，已保留你自己打嘅名。");
-    }else setLinkHint("");
+      setResolvedHint(canonical);
+    }else setResolvedHint(canonical);
   }else if(ex&&isMapsLink(raw)){
     if(wNameInput.value.trim()&&wNameInput.value!==autoFilledName){
-      setLinkHint("已保留你自己打嘅名。");
+      setResolvedHint(canonical);
     }else if(canonical){
       /* 淨短連結：等解析器填 exact 名，唔再叫用家自己打名 */
       if(!(formResolved&&formResolved.link===canonical))
-        setLinkHint("正在解析短連結，攞返 exact 地點名同座標…");
+        setLinkHint("解析中…");
     }else{
-      setLinkHint("呢條連結本身讀唔到地點名。請連地點名一齊貼 Google Maps 分享文字，或者喺下面自己打名。","warn");
+      setLinkHint("⚠ 讀唔到地點名，請自己打名","warn");
     }
   }else if(ex){
-    setLinkHint("呢條連結讀唔到地點名。可以唔填名直接儲存，之後再改名都得。","warn");
+    setLinkHint("⚠ 讀唔到地點名","warn");
   }else{
-    setLinkHint("未認到連結——貼 Google Maps 連結，或者直接打地點名都得。","warn");
+    setLinkHint("⚠ 未認到連結","warn");
   }
-  syncCoordHint(wLinkInput.value.trim());
   if(canonical)maybeResolveFormShortLink(!!immediate);
 }
 wLinkInput.addEventListener("input",function(){syncNameFromLink(false);});
@@ -2498,7 +2469,6 @@ wNameInput.addEventListener("input",function(){
   var v=wNameInput.value.trim();
   if(!v){autoFilledName="";autoFilledKind="";nameUserEdited=false;}
   else if(v!==autoFilledName)nameUserEdited=true;
-  syncCoordHint(wLinkInput.value.trim());
 });
 /* 儲存嗰陣短連結未解析完（或者解析失敗）：背景再解析，
    成功就補 exact 座標（同未填嘅地點名）入已儲存地點 */
@@ -2575,7 +2545,7 @@ function renderWish(){
       wishlist=wishlist.filter(function(w){return w.id!==id;});saveWish();});
     if(el.dataset.act==="edit")el.addEventListener("click",function(){
       var w=wishlist.filter(function(x){return x.id===id;})[0];if(!w)return;
-      editingId=id;resetFormResolveState();setLinkHint("");setCoordHint("");
+      editingId=id;resetFormResolveState();setLinkHint("");
       closeCatAddPanel();renderWishCatOptions(wishCat(w));
       /* 已有地點名視作用家自己嘅名，解析器唔覆蓋；
          已有 exact 座標就種入表單，儲存嗰陣照保留 */
@@ -2594,7 +2564,11 @@ function renderWish(){
       document.getElementById("wNote").value=w.note||"";
       document.getElementById("wishFormTitle").textContent="編輯地點";
       wishForm.classList.add("open");
-      syncCoordHint(w.link||"");
+      /* 編輯已有地點：已定位只顯示一句，未定位短提示；短連結未解析嘅下面即刻解析 */
+      if(formResolved||extractCoords(w.link||"")||knownCoordsForName(w.name))
+        setLinkHint("✓ 已解析","ok");
+      else if(w.link&&extractUrl(w.link)&&!isResolverShortLink(w.link))
+        setLinkHint("⚠ 未定位，開地圖會再查","warn");
       /* 短連結未有 exact 座標（未定位／舊版用名估嘅座標／未命名）：
          編輯開啟即刻用解析器補 exact 名同座標，唔覆蓋用家個名 */
       if(isResolverShortLink(w.link||"")&&!formResolved)
@@ -2605,7 +2579,7 @@ function renderWish(){
   });
 }
 document.getElementById("wishAddBtn").addEventListener("click",function(){
-  editingId=null;resetFormResolveState();setLinkHint("");setCoordHint("");
+  editingId=null;resetFormResolveState();setLinkHint("");
   clearLegacyAreaOptions();wishForm.reset();closeCatAddPanel();
   renderWishCatOptions();
   document.getElementById("wishFormTitle").textContent="加地點";
@@ -2614,7 +2588,7 @@ document.getElementById("wishAddBtn").addEventListener("click",function(){
 });
 document.getElementById("wishCancelBtn").addEventListener("click",function(){
   wishForm.classList.remove("open");editingId=null;resetFormResolveState();
-  setLinkHint("");setCoordHint("");wishForm.reset();closeCatAddPanel();
+  setLinkHint("");wishForm.reset();closeCatAddPanel();
   renderWishCatOptions();
 });
 wishForm.addEventListener("submit",function(e){
@@ -2631,7 +2605,7 @@ wishForm.addEventListener("submit",function(e){
   /* 淨短連結冇名都照儲存，張卡會顯示「未命名地點」並提示改名；
      解析未完成嘅，儲存後背景解析會補返 exact 名同座標 */
   if(!name&&!link){
-    setLinkHint("貼 Google Maps 短連結／分享文字／長連結，或者打個地點名，就可以儲存。","warn");
+    setLinkHint("⚠ 請貼連結或打地點名","warn");
     wLinkInput.focus();return;
   }
   var coords=extractCoords(link);
@@ -2666,7 +2640,7 @@ wishForm.addEventListener("submit",function(e){
   }else{
     data.id=uid();savedId=data.id;data.visited=false;wishlist.unshift(data);
   }
-  editingId=null;resetFormResolveState();setLinkHint("");setCoordHint("");
+  editingId=null;resetFormResolveState();setLinkHint("");
   /* 短連結未解析到 exact 座標就儲存咗：背景解析補返 */
   if(canonical&&!coords&&!resolved&&
      !(keepGeo&&existing.geoSource==="short-link"))
