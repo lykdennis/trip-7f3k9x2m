@@ -1,4 +1,4 @@
-const CACHE = 'guitar-tool-v3';
+const CACHE = 'guitar-tool-v4';
 const ASSETS = ['./', 'index.html', 'pitch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
