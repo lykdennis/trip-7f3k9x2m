@@ -127,7 +127,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer>A4 = 440 Hz · v5</footer>
+<footer>A4 = 440 Hz · v6</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -180,6 +180,17 @@ const buf = new Float32Array(4096);
 async function startTuner() {
   if (tunerOn) return;
   const gen = ++tunerGen;
+  // Native Android shell: mic capture + pitch detection run in native code,
+  // which starts on app open with no tap.
+  if (window.AndroidTuner) {
+    tunerOn = true;
+    keepAwake(true);
+    if (!AndroidTuner.start()) {
+      tunerOn = false;
+      $('centsText').textContent = '請俾咪高峰權限';
+    }
+    return;
+  }
   try {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
@@ -300,6 +311,7 @@ function stopTuner() {
   tunerOn = false;
   tunerGen++;
   stopRecorderLoop();
+  if (window.AndroidTuner) AndroidTuner.stop();
   if (rafId) cancelAnimationFrame(rafId);
   if (trackReader) { trackReader.cancel().catch(() => {}); trackReader = null; }
   if (micStream) micStream.getTracks().forEach(t => t.stop());
@@ -321,7 +333,15 @@ function loopTuner(gen) {
 }
 
 function processSamples(samples, sampleRate, noSmooth) {
-  const r = yinPitch(samples, sampleRate);
+  processPitch(yinPitch(samples, sampleRate), noSmooth);
+}
+window.__nativePitch = (freq, confidence, rms) => {
+  if (tunerOn) processPitch({ freq, confidence, rms });
+};
+window.__retryTuner = () => {
+  if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
+};
+function processPitch(r, noSmooth) {
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
   const now = performance.now();
   if (r.freq > 0 && r.confidence > 0.75) {
