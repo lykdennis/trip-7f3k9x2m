@@ -377,7 +377,7 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
 
 /* Wishlist 全屏地圖（Google Map Tiles API 2D tiles） */
 .map-overlay{position:fixed;inset:0;z-index:110;display:flex;flex-direction:column;
-  background:var(--bg);color:var(--ink)}
+  background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .map-overlay[hidden]{display:none}
 .map-head{display:flex;align-items:center;gap:10px;padding:10px 14px;
   padding-top:max(10px,env(safe-area-inset-top,0px));
@@ -399,7 +399,8 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
 @media (prefers-color-scheme:dark){.map-filters button[aria-pressed="true"]{background:#39448c;border-color:#39448c}}
 .map-body{flex:1;min-height:0;display:grid;grid-template-columns:340px 1fr;position:relative}
 .map-list{background:var(--surface);border-right:1px solid var(--line);
-  overflow:auto;-webkit-overflow-scrolling:touch;padding:14px;min-height:0}
+  overflow:auto;-webkit-overflow-scrolling:touch;padding:14px;min-height:0;
+  touch-action:pan-y;overscroll-behavior:contain}
 .map-list-head{display:flex;align-items:center;gap:10px}
 .map-list-head h3{margin:0;flex:1;font-size:1.02rem}
 .map-list .note{color:var(--muted);font-size:.88rem;margin:4px 0 12px}
@@ -416,14 +417,20 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
 .map-place.visited .name{text-decoration:line-through;color:var(--muted)}
 .map-place .meta{color:var(--muted);font-size:.87rem;margin-top:2px;overflow-wrap:anywhere}
 .map-stage{position:relative;overflow:hidden;background:#e9eef1;min-height:0;
-  touch-action:none;cursor:grab;outline:none}
+  touch-action:none;overscroll-behavior:none;cursor:grab;outline:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* 地圖入面所有元素（pin、縮放掣、popup…）都唔好俾瀏覽器接管手勢，
+   兩指縮放先唔會因為手指㩒中 pin 而失效；banner 要捲動，例外 */
+.map-stage>*{touch-action:none}
+.map-stage>.map-banner{touch-action:pan-y;overscroll-behavior:contain}
 .map-stage:active{cursor:grabbing}
 .map-stage:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
 .map-tiles,.map-pins{position:absolute;inset:0}
-.map-tiles img{position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none;
+.map-tiles img{position:absolute;left:0;top:0;width:256px;height:256px;
+  transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none;
   max-width:none}
-.map-pin{position:absolute;width:32px;height:32px;margin:0;padding:0;border:none;background:transparent;
-  transform:translate(-50%,-100%);cursor:pointer;z-index:5}
+.map-pin{position:absolute;left:0;top:0;width:32px;height:32px;margin:0;padding:0;border:none;background:transparent;
+  transform:translate(-50%,-100%);cursor:pointer;z-index:5;touch-action:none}
 .map-pin i{display:block;width:26px;height:26px;margin:0 auto;border-radius:50% 50% 50% 0;
   transform:rotate(-45deg);background:var(--pin,#5b6b82);border:2.5px solid #fff;
   box-shadow:0 2px 7px rgba(0,0,0,.4);position:relative}
@@ -3164,6 +3171,7 @@ function mapToast(msg){
 }
 function clearTileSession(){
   mapState.session=null;
+  lastTileKeys={};
   mapState.tileCache.forEach(function(img){img.remove();});
   mapState.tileCache.clear();
   mapState.tilesLoaded=0;mapState.tilesFailed=0;
@@ -3480,9 +3488,12 @@ function worldToLatLng(x,y,zoom){
   var lat=180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)));
   return {lat:clampNum(lat,-85.05112878,85.05112878),lng:lng};
 }
+var cachedSheetH=null;
 function sheetHeight(){
   if(window.innerWidth>760)return 0;
-  return mapEls.listPanel?mapEls.listPanel.offsetHeight:0;
+  if(cachedSheetH==null)
+    cachedSheetH=mapEls.listPanel?mapEls.listPanel.offsetHeight:0;
+  return cachedSheetH;
 }
 function updateSheetVar(){
   mapEls.stage.style.setProperty("--sheet-h",sheetHeight()+"px");
@@ -3491,10 +3502,10 @@ function viewCenterPx(){
   return {x:mapEls.stage.clientWidth/2,
     y:(mapEls.stage.clientHeight-sheetHeight())/2};
 }
-function screenPos(lat,lng){
+function screenPos(lat,lng,vc){
   var w=latLngToWorld(lat,lng,mapState.zoom);
   var c=latLngToWorld(mapState.center.lat,mapState.center.lng,mapState.zoom);
-  var vc=viewCenterPx();
+  if(!vc)vc=viewCenterPx();
   /* 經度跨 ±180 時揀最接近中心嗰個世界副本 */
   var size=256*Math.pow(2,mapState.zoom);
   while(w.x-c.x>size/2)w.x-=size;
@@ -3511,6 +3522,7 @@ function mapFilteredItems(){
     return mapState.filter==="all"||wishCat(w)===mapState.filter;}));
 }
 var pinEls={};
+var suppressPinClickUntil=0; /* 手勢 tap 已處理選 pin，唔好再俾 click 重複觸發 */
 var gpsDotEl=null,gpsAccuracyEl=null;
 function ensureGpsEls(){
   if(!gpsAccuracyEl){
@@ -3592,18 +3604,21 @@ function renderMapListAndPins(){
     pin.style.setProperty("--pin",wishCatColor(cat));
     pin.setAttribute("aria-label",(w.name||"未命名地點")+"（"+cat+"）");
     pin.innerHTML="<i></i>";
+    pin.dataset.pinId=w.id;
     pin.addEventListener("click",function(ev){
       ev.stopPropagation();
+      if(Date.now()<suppressPinClickUntil)return;
       selectMapPlace(w,{fly:false,fromPin:true});
     });
-    pin.addEventListener("pointerdown",function(ev){ev.stopPropagation();});
     mapEls.pins.appendChild(pin);
     pinEls[w.id]=pin;
   });
+  cachedSheetH=null;
   updateSheetVar();
   renderMap();
 }
-function hideMapPopup(){mapEls.popup.hidden=true;}
+var popupSize=null;
+function hideMapPopup(){mapEls.popup.hidden=true;popupSize=null;}
 function selectMapPlace(w,opts){
   opts=opts||{};
   mapState.selectedId=w.id;
@@ -3645,7 +3660,7 @@ function selectMapPlace(w,opts){
     (w.note?'<div class="meta">'+esc(w.note)+"</div>":"")+
     (link?'<div class="actions"><a href="'+esc(link)+
       '" target="_blank" rel="noopener">Google Maps ↗</a></div>':"");
-  mapEls.popup.hidden=false;
+  mapEls.popup.hidden=false;popupSize=null;
   mapEls.popup.querySelector(".map-popup-close")
     .addEventListener("click",function(){
       mapState.selectedId=null;hideMapPopup();
@@ -3663,7 +3678,9 @@ function positionMapPopup(){
   var p=screenPos(coords.lat,coords.lng);
   var stageW=mapEls.stage.clientWidth;
   var visibleH=mapEls.stage.clientHeight-sheetHeight();
-  var pw=mapEls.popup.offsetWidth,ph=mapEls.popup.offsetHeight;
+  if(!popupSize)popupSize={w:mapEls.popup.offsetWidth,
+    h:mapEls.popup.offsetHeight};
+  var pw=popupSize.w,ph=popupSize.h;
   var left=clampNum(p.x-pw/2,12,Math.max(12,stageW-pw-12));
   var top=p.y-ph-44;
   if(top<12)top=p.y+18;
@@ -3694,6 +3711,7 @@ function checkTileFailures(){
       "Google 底圖磚載入唔到",
     diagAdvice(),{diag:true});
 }
+var lastTileKeys={};
 function renderTiles(){
   if(!mapState.session){
     mapState.tileCache.forEach(function(img){img.remove();});
@@ -3738,15 +3756,17 @@ function renderTiles(){
         mapState.tileCache.set(key,img);
       }
       if(img.parentNode!==mapEls.tiles)mapEls.tiles.appendChild(img);
-      img.style.left=((tx*256-leftWorld)*scale)+"px";
-      img.style.top=((ty*256-topWorld)*scale)+"px";
-      img.style.width=(tileDisplay+1)+"px";
-      img.style.height=(tileDisplay+1)+"px";
+      img.style.transform="translate3d("+((tx*256-leftWorld)*scale)+"px,"+
+        ((ty*256-topWorld)*scale)+"px,0) scale("+((tileDisplay+1)/256)+")";
     }
   }
-  mapState.tileCache.forEach(function(img,key){
-    if(!current[key])img.remove();
+  Object.keys(lastTileKeys).forEach(function(key){
+    if(!current[key]){
+      var stale=mapState.tileCache.get(key);
+      if(stale)stale.remove();
+    }
   });
+  lastTileKeys=current;
   if(mapState.tileCache.size>280){
     mapState.tileCache.forEach(function(img,key){
       if(mapState.tileCache.size<=220)return;
@@ -3759,19 +3779,21 @@ function renderMap(){
   updateSheetVar();
   renderTiles();
   var stageW=mapEls.stage.clientWidth,stageH=mapEls.stage.clientHeight;
+  var vc=viewCenterPx();
   mapFilteredItems().forEach(function(w){
     var pin=pinEls[w.id];if(!pin)return;
     var coords=wishCoords(w);if(!coords){pin.style.display="none";return;}
-    var p=screenPos(coords.lat,coords.lng);
+    var p=screenPos(coords.lat,coords.lng,vc);
     if(p.x<-60||p.x>stageW+60||p.y<-60||p.y>stageH+60){
       pin.style.display="none";return;
     }
     pin.style.display="";
-    pin.style.left=p.x+"px";pin.style.top=p.y+"px";
+    pin.style.transform="translate3d("+p.x+"px,"+p.y+
+      "px,0) translate(-50%,-100%)";
   });
   ensureGpsEls();
   if(mapState.gpsPos){
-    var gp=screenPos(mapState.gpsPos.lat,mapState.gpsPos.lng);
+    var gp=screenPos(mapState.gpsPos.lat,mapState.gpsPos.lng,vc);
     gpsDotEl.hidden=false;
     gpsDotEl.style.left=gp.x+"px";gpsDotEl.style.top=gp.y+"px";
     var metersPerPixel=156543.03392*
@@ -3864,43 +3886,158 @@ function setZoomAround(px,py,newZoom){
   renderMap();
 }
 (function initMapInteractions(){
-  var pointers=new Map();
+  /* 兩指縮放修復要點：
+     - pin／縮放掣／popup 上面落嘅手指都入 pinch，唔再俾 button 擋走
+     - 第二隻手指落喺底 sheet／頂部篩選列，一樣加入 pinch（唔俾清單捲動攔截）
+     - 多過兩隻手指（手掌誤觸）忽略，唔會令縮放凍結
+     - pointermove 只更新狀態，render 用 rAF 合併到每幀一次，跟手唔 lag
+     - stage rect 手勢開始時快取，唔使每下 move 強制 reflow */
+  var pointers=new Map();       /* 地圖手勢追蹤緊嘅 pointer（最多 2 個） */
+  var pointerTimes=new Map();
+  var sheetPointers=new Map();  /* 未加入手勢、㩒住底 sheet 嘅手指 */
   var dragStart=null,pinchStart=null;
+  var stageRect=null;
+  var renderQueued=false;
+  function scheduleRender(){
+    if(renderQueued)return;
+    renderQueued=true;
+    requestAnimationFrame(function(){
+      renderQueued=false;
+      renderMap();
+    });
+  }
   function stagePoint(ev){
-    var r=mapEls.stage.getBoundingClientRect();
+    var r=stageRect||mapEls.stage.getBoundingClientRect();
     return {x:ev.clientX-r.left,y:ev.clientY-r.top};
   }
-  mapEls.stage.addEventListener("pointerdown",function(ev){
-    if(ev.target.closest&&ev.target.closest(
-      "button,a,.map-banner,.map-popup,.map-zoom"))return;
+  function startPinch(){
+    var pts=Array.from(pointers.values());
+    pinchStart={
+      dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+      zoom:mapState.zoom,
+      anchor:screenToLatLng((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2)};
+    dragStart=null;
+  }
+  function recentSinglePointer(){
+    if(pointers.size!==1)return false;
+    var t=pointerTimes.get(pointers.keys().next().value);
+    return t!=null&&Date.now()-t<1000;
+  }
+  function beginPointer(ev){
+    if(pointers.has(ev.pointerId)||pointers.size>=2)return false;
     mapState.interacted=true;
     if(mapState.animId){cancelAnimationFrame(mapState.animId);mapState.animId=null;}
+    if(pointers.size===0)
+      stageRect=mapEls.stage.getBoundingClientRect();
     var p=stagePoint(ev);
+    var pinEl=ev.target&&ev.target.closest?
+      ev.target.closest(".map-pin"):null;
     pointers.set(ev.pointerId,p);
+    pointerTimes.set(ev.pointerId,Date.now());
+    sheetPointers.delete(ev.pointerId);
     try{mapEls.stage.setPointerCapture(ev.pointerId);}catch(e){}
     if(pointers.size===1){
       dragStart={x:p.x,y:p.y,time:Date.now(),moved:0,
+        pinId:pinEl?pinEl.dataset.pinId:null,
         center:{lat:mapState.center.lat,lng:mapState.center.lng}};
       pinchStart=null;
+      /* 第一隻手指啱啱落喺底 sheet、第二隻落喺地圖：合併成 pinch */
+      if(ev.pointerType!=="mouse"&&sheetPointers.size){
+        var sid=sheetPointers.keys().next().value;
+        var sp=sheetPointers.get(sid);
+        if(Date.now()-sp.time<1000){
+          sheetPointers.delete(sid);
+          pointers.set(sid,{x:sp.x,y:sp.y});
+          pointerTimes.set(sid,sp.time);
+          try{mapEls.stage.setPointerCapture(sid);}catch(e){}
+          startPinch();
+        }
+      }
     }else if(pointers.size===2){
-      var pts=Array.from(pointers.values());
-      pinchStart={
-        dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
-        mid:{x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},
-        zoom:mapState.zoom,
-        anchor:screenToLatLng((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2)};
-      dragStart=null;
+      startPinch();
+    }
+    return true;
+  }
+  mapEls.stage.addEventListener("pointerdown",function(ev){
+    var onControl=ev.target.closest&&ev.target.closest(
+      ".map-banner,.map-popup,.map-zoom");
+    if(onControl&&!recentSinglePointer()){
+      if(ev.pointerType!=="mouse"&&pointers.size===0){
+        if(!stageRect)stageRect=mapEls.stage.getBoundingClientRect();
+        var cp=stagePoint(ev);
+        sheetPointers.set(ev.pointerId,{x:cp.x,y:cp.y,time:Date.now()});
+      }
+      return;
+    }
+    if(beginPointer(ev)&&onControl){
+      /* pinch 第二隻手指落喺控制掣上面：唔好觸發佢嘅 click */
+      ev.preventDefault();ev.stopPropagation();
     }
   });
-  mapEls.stage.addEventListener("pointermove",function(ev){
-    if(!pointers.has(ev.pointerId))return;
-    var p=stagePoint(ev);
+  /* 第二隻手指落喺底 sheet：加入 pinch，唔俾清單捲動攔截；
+     冇地圖手勢嗰陣照常捲清單／㩒地點，只記錄位置備用 */
+  mapEls.listPanel.addEventListener("pointerdown",function(ev){
+    if(ev.pointerType==="mouse")return;
+    if(recentSinglePointer()){
+      if(beginPointer(ev)){ev.preventDefault();ev.stopPropagation();}
+    }else if(pointers.size===0){
+      if(!stageRect)stageRect=mapEls.stage.getBoundingClientRect();
+      var p=stagePoint(ev);
+      sheetPointers.set(ev.pointerId,{x:p.x,y:p.y,time:Date.now()});
+    }
+  });
+  mapEls.listPanel.addEventListener("pointermove",function(ev){
+    var sp=sheetPointers.get(ev.pointerId);
+    if(sp){var p=stagePoint(ev);sp.x=p.x;sp.y=p.y;}
+  });
+  function forgetSheetPointer(ev){sheetPointers.delete(ev.pointerId);}
+  mapEls.listPanel.addEventListener("pointerup",forgetSheetPointer);
+  mapEls.listPanel.addEventListener("pointercancel",forgetSheetPointer);
+  /* 第二隻手指落喺頂部／篩選列：一樣加入 pinch */
+  mapEls.overlay.addEventListener("pointerdown",function(ev){
+    if(ev.pointerType==="mouse")return;
+    if(mapEls.stage.contains(ev.target)||
+       mapEls.listPanel.contains(ev.target))return;
+    if(recentSinglePointer()&&beginPointer(ev)){
+      ev.preventDefault();ev.stopPropagation();
+    }else if(pointers.size===0){
+      if(!stageRect)stageRect=mapEls.stage.getBoundingClientRect();
+      var p=stagePoint(ev);
+      sheetPointers.set(ev.pointerId,{x:p.x,y:p.y,time:Date.now()});
+    }
+  });
+  mapEls.overlay.addEventListener("pointerup",forgetSheetPointer);
+  mapEls.overlay.addEventListener("pointercancel",forgetSheetPointer);
+  /* iOS Safari 唔完全跟 touch-action：手勢期間擋住頁面捲動／頁面縮放 */
+  mapEls.stage.addEventListener("touchmove",function(ev){
+    if(ev.target.closest&&ev.target.closest(".map-banner"))return;
+    ev.preventDefault();
+  },{passive:false});
+  mapEls.listPanel.addEventListener("touchstart",function(ev){
+    if(pointers.size>=2)ev.preventDefault();
+  },{passive:false});
+  mapEls.listPanel.addEventListener("touchmove",function(ev){
+    if(pointers.size>=2)ev.preventDefault();
+  },{passive:false});
+  function onPointerMove(ev){
+    if(ev.__mapHandled||!pointers.has(ev.pointerId))return;
+    ev.__mapHandled=true;
+    var coalesced=ev.getCoalescedEvents?ev.getCoalescedEvents():null;
+    var last=coalesced&&coalesced.length?
+      coalesced[coalesced.length-1]:ev;
+    var p=stagePoint(last);
     pointers.set(ev.pointerId,p);
     if(pointers.size===2&&pinchStart){
       var pts=Array.from(pointers.values());
       var dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
       var mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
-      if(pinchStart.dist>0&&dist>0){
+      if(pinchStart.dist<30){
+        /* 兩指太近先開始：等拉開少少先計，免得比例跳嚟跳去 */
+        pinchStart.dist=dist;pinchStart.zoom=mapState.zoom;
+        pinchStart.anchor=screenToLatLng(mid.x,mid.y);
+        return;
+      }
+      if(dist>0){
         mapState.zoom=clampNum(
           pinchStart.zoom+Math.log2(dist/pinchStart.dist),3,19);
         var anchorWorld=latLngToWorld(
@@ -3909,7 +4046,7 @@ function setZoomAround(px,py,newZoom){
         mapState.center=worldToLatLng(
           anchorWorld.x-(mid.x-vc.x),anchorWorld.y-(mid.y-vc.y),
           mapState.zoom);
-        renderMap();
+        scheduleRender();
       }
     }else if(pointers.size===1&&dragStart){
       var dx=p.x-dragStart.x,dy=p.y-dragStart.y;
@@ -3917,29 +4054,45 @@ function setZoomAround(px,py,newZoom){
       var c=latLngToWorld(dragStart.center.lat,dragStart.center.lng,
         mapState.zoom);
       mapState.center=worldToLatLng(c.x-dx,c.y-dy,mapState.zoom);
-      renderMap();
+      scheduleRender();
     }
-  });
+  }
+  mapEls.stage.addEventListener("pointermove",onPointerMove);
+  window.addEventListener("pointermove",onPointerMove);
   function endPointer(ev){
+    sheetPointers.delete(ev.pointerId);
+    if(!pointers.has(ev.pointerId))return;
     var wasTap=dragStart&&pointers.size===1&&dragStart.moved<6&&
       Date.now()-dragStart.time<450;
+    var tapPinId=dragStart?dragStart.pinId:null;
     pointers.delete(ev.pointerId);
+    pointerTimes.delete(ev.pointerId);
+    sheetPointers.delete(ev.pointerId);
     if(pointers.size===0){
       if(wasTap){
-        mapState.selectedId=null;hideMapPopup();
-        Object.keys(pinEls).forEach(function(id){
-          pinEls[id].classList.remove("selected");});
+        suppressPinClickUntil=Date.now()+500;
+        var w=tapPinId?wishlist.filter(function(x){
+          return x.id===tapPinId;})[0]:null;
+        if(w)selectMapPlace(w,{fly:false,fromPin:true});
+        else{
+          mapState.selectedId=null;hideMapPopup();
+          Object.keys(pinEls).forEach(function(id){
+            pinEls[id].classList.remove("selected");});
+        }
       }else scheduleViewportAttribution();
-      dragStart=null;pinchStart=null;
+      dragStart=null;pinchStart=null;stageRect=null;
+      renderMap();
     }else if(pointers.size===1){
       var p=Array.from(pointers.values())[0];
-      dragStart={x:p.x,y:p.y,time:Date.now(),moved:99,
+      dragStart={x:p.x,y:p.y,time:Date.now(),moved:99,pinId:null,
         center:{lat:mapState.center.lat,lng:mapState.center.lng}};
       pinchStart=null;
     }
   }
   mapEls.stage.addEventListener("pointerup",endPointer);
   mapEls.stage.addEventListener("pointercancel",endPointer);
+  window.addEventListener("pointerup",endPointer);
+  window.addEventListener("pointercancel",endPointer);
   mapEls.stage.addEventListener("wheel",function(ev){
     ev.preventDefault();
     mapState.interacted=true;
@@ -3979,6 +4132,7 @@ function setZoomAround(px,py,newZoom){
     mapState.interacted=true;
     flyMapTo(mapState.center.lat,mapState.center.lng,mapState.zoom-1);});
   window.addEventListener("resize",function(){
+    cachedSheetH=null;popupSize=null;stageRect=null;
     if(mapState.open)renderMap();
   });
 })();
@@ -4038,7 +4192,9 @@ function openWishMap(){
   mapState.interacted=false;
   hideMapPopup();hideMapBanner();
   mapEls.overlay.hidden=false;
+  cachedSheetH=null;popupSize=null;
   document.documentElement.style.overflow="hidden";
+  document.body.style.overflow="hidden";
   renderMapFilters();
   renderMapListAndPins();
   fitMapToItems(false);
@@ -4053,6 +4209,7 @@ function closeWishMap(){
   if(mapState.watchdog)clearTimeout(mapState.watchdog);
   mapEls.overlay.hidden=true;
   document.documentElement.style.overflow="";
+  document.body.style.overflow="";
   document.getElementById("wishMapBtn").focus();
 }
 document.getElementById("wishMapBtn").addEventListener("click",openWishMap);
@@ -4064,6 +4221,7 @@ document.getElementById("wishMapSheetToggle").addEventListener("click",function(
   var collapsed=mapEls.listPanel.classList.toggle("collapsed");
   this.setAttribute("aria-expanded",collapsed?"false":"true");
   this.textContent=collapsed?"▴":"▾";
+  cachedSheetH=null;
   renderMap();
 });
 document.getElementById("wishMapDiagBtn").addEventListener("click",function(){
