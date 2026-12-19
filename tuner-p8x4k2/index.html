@@ -397,7 +397,8 @@ function renderMetro() {
       settings.subdiv = n;
       settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
       persist(); renderMetro();
-$('ver').textContent += window.AndroidTuner ? ' · native' : ' · web';
+$('ver').textContent += window.AndroidTuner ? ' · native'
+  : navigator.userAgent.includes('GuitarToolApp') ? ' · app-no-bridge' : ' · web';
 startTuner();
     };
     chips.appendChild(b);
