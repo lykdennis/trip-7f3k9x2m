@@ -128,7 +128,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · v11</footer>
+<footer id="ver">A4 = 440 Hz · v12</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -343,6 +343,25 @@ window.__nativePitch = (freq, confidence, rms) => {
 window.__retryTuner = () => {
   if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
 };
+// Called by the Android shell every time the app returns to the foreground.
+// Native capture is stopped in onPause, but tunerOn stayed true, so the old
+// retry check never restarted it and the tuner looked frozen after backgrounding.
+window.__resumeTuner = () => {
+  tunerOn = false;
+  freqHistory = []; lastHeard = 0;
+  if ($('panelTuner').classList.contains('active')) startTuner();
+  if (metroOn && metroCtx) {
+    metroCtx.resume().catch(() => {});
+    drawQueue = [];
+    nextTime = metroCtx.currentTime + 0.06;
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(scheduler, 25);
+    scheduler(); drawBeats();
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && window.AndroidTuner) window.__resumeTuner();
+});
 function processPitch(r, noSmooth) {
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
   const now = performance.now();
