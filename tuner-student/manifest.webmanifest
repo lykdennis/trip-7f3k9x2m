@@ -1,0 +1,1 @@
+{"background_color": "#14161a", "display": "standalone", "icons": [{"purpose": "any maskable", "sizes": "192x192", "src": "icon-192.png", "type": "image/png"}, {"purpose": "any maskable", "sizes": "512x512", "src": "icon-512.png", "type": "image/png"}], "name": "結他調音器 + 拍子機", "scope": ".", "short_name": "調音拍子機", "start_url": ".", "theme_color": "#14161a"}
