@@ -22,12 +22,14 @@
   section { display:none; flex-direction:column; align-items:center; flex:1; }
   section.active { display:flex; }
   /* Tuner */
-  #note { font-size:120px; font-weight:700; line-height:1.05; min-height:132px; }
+  #note { font-size:120px; font-weight:700; line-height:1.05; min-height:132px; text-align:center; width:100%; }
+  #tunerCenter { width:100%; }
+  #centsText, #freqText { text-align:center; width:100%; }
   #note small { font-size:44px; color:#9aa1ad; font-weight:600; }
   #note.dim { color:#4a4f59; } #note.dim small { color:#3a3e46; }
   #centsText { font-size:22px; color:#9aa1ad; min-height:30px; font-variant-numeric:tabular-nums; }
   #centsText.good { color:#3ddc84; font-weight:700; }
-  .gauge { position:relative; width:100%; height:64px; margin:18px 0 6px; }
+  .gauge { position:relative; width:100%; height:72px; margin:18px 0 6px; }
   .gauge .track { position:absolute; left:0; right:0; top:30px; height:4px; background:#2c3038; border-radius:2px; }
   .gauge .tick { position:absolute; top:22px; width:2px; height:20px; background:#3a3e46; }
   .gauge .center { position:absolute; left:50%; top:14px; width:3px; height:36px; background:#3ddc84; transform:translateX(-50%); border-radius:2px; }
@@ -115,7 +117,7 @@
           <div class="center"></div>
           <div id="needle"></div>
         </div>
-        <div class="gaugeLabels"><span>♭ -50</span><span>0</span><span>+50 ♯</span></div>
+        <div class="gaugeLabels"><span>♭ -100</span><span>-50</span><span>0</span><span>+50</span><span>+100 ♯</span></div>
         <div id="freqText"></div>
     </div>
     <div id="headstock"></div>
@@ -152,7 +154,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · 學生版 v2</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v3</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -385,7 +387,7 @@ let pegEls = [], stringEls = [], toneUntil = 0, toneCtx = null;
 // Peg placement like a real 3+3 / 2+2 headstock: [side, rowFromTop]
 const PEG_POS = {
   guitar:  [['L',2],['L',1],['L',0],['R',0],['R',1],['R',2]],
-  bass:    [['L',1],['L',0],['R',0],['R',1]],
+  bass:    [['L',3],['L',2],['L',1],['L',0]],
   ukulele: [['L',1],['L',0],['R',0],['R',1]]
 };
 function renderModes() {
@@ -403,20 +405,31 @@ function renderModes() {
   const hs = $('headstock');
   if (!strings) { hs.innerHTML = ''; return; }
   const rows = Math.ceil(strings.length / 2);
-  const pegY = r => rows === 3 ? [72, 148, 224][r] : [104, 196][r];
+  const pegY = r => rows === 3 ? [72, 148, 224][r]
+    : settings.mode === 'bass' ? [58, 122, 186, 250][r] : [104, 196][r];
   const nutY = 292;
   const nutX = i => 180 + (i - (strings.length - 1) / 2) * 17;
   let g = '<svg viewBox="0 0 360 330" role="img" aria-label="琴頭">';
   // neck + headstock silhouette
   g += '<rect x="140" y="288" width="80" height="42" fill="#2b1d13"/>';
-  g += '<path d="M138 292 L146 78 Q149 30 180 24 Q211 30 214 78 L222 292 Z" '
-     + 'fill="#43301f" stroke="#5d4430" stroke-width="2"/>';
-  g += '<path d="M150 282 L156 86 Q158 44 180 38 Q202 44 204 86 L210 282 Z" fill="#38281a"/>';
+  if (settings.mode === 'bass') {
+    // Fender-style large paddle headstock, pegs along one side
+    g += '<path d="M142 292 L150 96 Q154 40 196 30 Q240 22 244 58 Q246 92 228 122 '
+       + 'Q216 142 220 180 L222 292 Z" fill="#c8a06a" stroke="#9a7a4a" stroke-width="2"/>';
+    g += '<path d="M156 282 L162 102 Q166 56 198 46 Q228 40 232 62 Q234 90 218 116 '
+       + 'Q206 138 210 180 L212 282 Z" fill="#b9925c"/>';
+  } else {
+    // Martin-style acoustic headstock: squared top with centre crown
+    g += '<path d="M134 292 L138 66 Q139 42 158 38 L172 34 Q180 26 188 34 L202 38 '
+       + 'Q221 42 222 66 L226 292 Z" fill="#43301f" stroke="#5d4430" stroke-width="2"/>';
+    g += '<path d="M146 282 L150 74 Q151 54 164 51 L175 48 Q180 42 185 48 L196 51 '
+       + 'Q209 54 210 74 L214 282 Z" fill="#38281a"/>';
+  }
   g += '<rect x="136" y="286" width="88" height="7" rx="2" fill="#e8e4da"/>'; // nut
   // strings first (under pegs)
   strings.forEach((st, i) => {
     const [side, row] = PEG_POS[settings.mode][i];
-    const postX = side === 'L' ? 152 : 208;
+    const postX = settings.mode === 'bass' ? 168 : side === 'L' ? 152 : 208;
     g += `<line class="stringLine" data-i="${i}" x1="${nutX(i)}" y1="330" x2="${nutX(i)}" y2="${nutY}"/>`;
     g += `<line class="stringLine" data-i="${i}" x1="${nutX(i)}" y1="${nutY}" x2="${postX}" y2="${pegY(row)}"/>`;
   });
@@ -424,7 +437,7 @@ function renderModes() {
   strings.forEach((st, i) => {
     const [side, row] = PEG_POS[settings.mode][i];
     const y = pegY(row);
-    const postX = side === 'L' ? 152 : 208;
+    const postX = settings.mode === 'bass' ? 168 : side === 'L' ? 152 : 208;
     const btnX = side === 'L' ? 92 : 268;
     const labelX = side === 'L' ? 34 : 326;
     g += `<g class="pegG" data-i="${i}">`
@@ -501,10 +514,12 @@ function processPitch(r, noSmooth) {
     $('note').className = '';
     $('note').innerHTML = name + (octave === '' ? '' : '<small>' + octave + '</small>');
     const good = Math.abs(cents) <= 3;
-    $('centsText').textContent = good ? '✓ 準' : (cents > 0 ? '+' + cents + ' cents（偏高）' : cents + ' cents（偏低）');
+    $('centsText').textContent = good ? '✓ 準'
+      : cents > 100 ? '太高，鬆啲' : cents < -100 ? '太低，扭緊啲'
+      : (cents > 0 ? '+' + cents + ' cents（偏高）' : cents + ' cents（偏低）');
     $('centsText').className = good ? 'good' : '';
     $('freqText').textContent = freq.toFixed(1) + ' Hz';
-    $('needle').style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
+    $('needle').style.left = (50 + Math.max(-100, Math.min(100, cents)) / 2) + '%';
     $('needle').style.background = good ? '#3ddc84' : '#f2f3f5';
   } else if (now - lastHeard > 1500 && lastHeard) {
     pegEls.forEach(el => { if (el) el.setAttribute('class', 'pegG'); });
