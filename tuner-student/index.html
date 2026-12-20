@@ -44,17 +44,22 @@
   #modeRow button { border:0; background:#22252c; color:#9aa1ad; font-size:16px; font-weight:600;
                     padding:9px 16px; border-radius:999px; cursor:pointer; }
   #modeRow button.active { background:#ffb020; color:#14161a; }
-  #headstock { display:flex; align-items:stretch; justify-content:space-between; width:100%; gap:6px; }
-  .pegs { display:flex; flex-direction:column; justify-content:space-around; gap:10px; }
-  .peg { width:58px; height:58px; border-radius:50%; border:2px solid #2c3038; background:#1b1e24;
-         color:#c8cdd6; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .peg b { font-size:21px; line-height:1; }
-  .peg small { font-size:11px; color:#6b7280; margin-top:2px; }
-  .peg.active { border-color:#ffb020; color:#ffb020; background:#2a2113; }
-  .peg.good { border-color:#3ddc84; color:#3ddc84; background:#12241a; }
-  .peg.good small, .peg.active small { color:inherit; }
-  #tunerCenter { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; }
-  #panelTuner.chromatic .pegs { display:none; }
+  #headstock { width:100%; max-width:400px; margin:2px auto 0; }
+  #headstock svg { width:100%; height:auto; display:block; }
+  #panelTuner.chromatic #headstock { display:none; }
+  #panelTuner:not(.chromatic) #note { font-size:76px; min-height:84px; }
+  .pegG { cursor:pointer; }
+  .pegG .pegBtn { fill:#e8e4da; stroke:#9a958a; stroke-width:1.5; }
+  .pegG .pegPost { fill:#c9ccd2; stroke:#7d828c; }
+  .pegG .pegLabel { fill:#c8cdd6; font-size:24px; font-weight:700; }
+  .pegG .pegSub { fill:#6b7280; font-size:12px; }
+  .pegG.active .pegBtn { fill:#ffb020; stroke:#ffb020; }
+  .pegG.active .pegLabel { fill:#ffb020; }
+  .pegG.good .pegBtn { fill:#3ddc84; stroke:#3ddc84; }
+  .pegG.good .pegLabel { fill:#3ddc84; }
+  .stringLine { stroke:#d8dbe0; stroke-width:1.6; opacity:.85; }
+  .stringLine.active { stroke:#ffb020; stroke-width:2.6; opacity:1; }
+  .stringLine.good { stroke:#3ddc84; stroke-width:2.6; opacity:1; }
   /* Metronome */
   #bpm { font-size:68px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
   #bpmLabel { color:#9aa1ad; font-size:14px; letter-spacing:2px; margin-bottom:2px; }
@@ -100,9 +105,7 @@
 
   <section id="panelTuner" class="active">
     <div id="modeRow"></div>
-    <div id="headstock">
-      <div class="pegs" id="pegsL"></div>
-      <div id="tunerCenter">
+    <div id="tunerCenter">
         <div id="note" class="dim">--</div>
         <div id="centsText"></div>
         <div class="gauge">
@@ -114,9 +117,8 @@
         </div>
         <div class="gaugeLabels"><span>♭ -50</span><span>0</span><span>+50 ♯</span></div>
         <div id="freqText"></div>
-      </div>
-      <div class="pegs" id="pegsR"></div>
     </div>
+    <div id="headstock"></div>
     <div class="levelWrap">
       <label>輸入音量</label>
       <div class="level"><div id="levelBar"></div></div>
@@ -150,7 +152,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · 學生版 v1</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v2</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -379,7 +381,13 @@ const MODES = {
     { n: 'E', f: 329.63, s: '2弦' }, { n: 'A', f: 440.00, s: '1弦' } ] },
   chromatic: { label: 'Chromatic', strings: null }
 };
-let pegEls = [], toneUntil = 0, toneCtx = null;
+let pegEls = [], stringEls = [], toneUntil = 0, toneCtx = null;
+// Peg placement like a real 3+3 / 2+2 headstock: [side, rowFromTop]
+const PEG_POS = {
+  guitar:  [['L',2],['L',1],['L',0],['R',0],['R',1],['R',2]],
+  bass:    [['L',1],['L',0],['R',0],['R',1]],
+  ukulele: [['L',1],['L',0],['R',0],['R',1]]
+};
 function renderModes() {
   const row = $('modeRow'); row.innerHTML = '';
   Object.keys(MODES).forEach(k => {
@@ -390,19 +398,52 @@ function renderModes() {
     row.appendChild(b);
   });
   $('panelTuner').classList.toggle('chromatic', settings.mode === 'chromatic');
-  const L = $('pegsL'), R = $('pegsR');
-  L.innerHTML = ''; R.innerHTML = ''; pegEls = [];
+  pegEls = []; stringEls = [];
   const strings = MODES[settings.mode].strings;
-  if (!strings) return;
-  const half = Math.ceil(strings.length / 2);
+  const hs = $('headstock');
+  if (!strings) { hs.innerHTML = ''; return; }
+  const rows = Math.ceil(strings.length / 2);
+  const pegY = r => rows === 3 ? [72, 148, 224][r] : [104, 196][r];
+  const nutY = 292;
+  const nutX = i => 180 + (i - (strings.length - 1) / 2) * 17;
+  let g = '<svg viewBox="0 0 360 330" role="img" aria-label="琴頭">';
+  // neck + headstock silhouette
+  g += '<rect x="140" y="288" width="80" height="42" fill="#2b1d13"/>';
+  g += '<path d="M138 292 L146 78 Q149 30 180 24 Q211 30 214 78 L222 292 Z" '
+     + 'fill="#43301f" stroke="#5d4430" stroke-width="2"/>';
+  g += '<path d="M150 282 L156 86 Q158 44 180 38 Q202 44 204 86 L210 282 Z" fill="#38281a"/>';
+  g += '<rect x="136" y="286" width="88" height="7" rx="2" fill="#e8e4da"/>'; // nut
+  // strings first (under pegs)
   strings.forEach((st, i) => {
-    const b = document.createElement('button');
-    b.className = 'peg';
-    b.innerHTML = '<b>' + st.n + '</b><small>' + st.s + '</small>';
-    b.onclick = () => playRefTone(st.f);
-    (i < half ? L : R).appendChild(b);
-    pegEls.push(b);
+    const [side, row] = PEG_POS[settings.mode][i];
+    const postX = side === 'L' ? 152 : 208;
+    g += `<line class="stringLine" data-i="${i}" x1="${nutX(i)}" y1="330" x2="${nutX(i)}" y2="${nutY}"/>`;
+    g += `<line class="stringLine" data-i="${i}" x1="${nutX(i)}" y1="${nutY}" x2="${postX}" y2="${pegY(row)}"/>`;
   });
+  // pegs + labels
+  strings.forEach((st, i) => {
+    const [side, row] = PEG_POS[settings.mode][i];
+    const y = pegY(row);
+    const postX = side === 'L' ? 152 : 208;
+    const btnX = side === 'L' ? 92 : 268;
+    const labelX = side === 'L' ? 34 : 326;
+    g += `<g class="pegG" data-i="${i}">`
+       + `<rect x="${Math.min(postX, btnX)}" y="${y - 3}" width="${Math.abs(btnX - postX)}" height="6" fill="#8b9099"/>`
+       + `<ellipse class="pegBtn" cx="${btnX}" cy="${y}" rx="17" ry="12"/>`
+       + `<circle class="pegPost" cx="${postX}" cy="${y}" r="6.5"/>`
+       + `<circle cx="${postX}" cy="${y}" r="2.4" fill="#4a4f59"/>`
+       + `<text class="pegLabel" x="${labelX}" y="${y + 2}" text-anchor="middle">${st.n}</text>`
+       + `<text class="pegSub" x="${labelX}" y="${y + 20}" text-anchor="middle">${st.s}</text>`
+       + '</g>';
+  });
+  g += '</svg>';
+  hs.innerHTML = g;
+  hs.querySelectorAll('.pegG').forEach(el => {
+    const i = +el.dataset.i;
+    pegEls[i] = el;
+    el.addEventListener('click', () => playRefTone(strings[i].f));
+  });
+  stringEls = [...hs.querySelectorAll('.stringLine')];
 }
 function playRefTone(freq) {
   toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -450,7 +491,11 @@ function processPitch(r, noSmooth) {
       name = strings[best].n; octave = '';
       const goodPeg = Math.abs(cents) <= 3;
       pegEls.forEach((el, i) => {
-        el.className = 'peg' + (i === best ? (goodPeg ? ' good' : ' active') : '');
+        if (el) el.setAttribute('class', 'pegG' + (i === best ? (goodPeg ? ' good' : ' active') : ''));
+      });
+      stringEls.forEach(el => {
+        el.setAttribute('class', 'stringLine' +
+          (+el.dataset.i === best ? (goodPeg ? ' good' : ' active') : ''));
       });
     }
     $('note').className = '';
@@ -462,7 +507,8 @@ function processPitch(r, noSmooth) {
     $('needle').style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
     $('needle').style.background = good ? '#3ddc84' : '#f2f3f5';
   } else if (now - lastHeard > 1500 && lastHeard) {
-    pegEls.forEach(el => el.className = 'peg');
+    pegEls.forEach(el => { if (el) el.setAttribute('class', 'pegG'); });
+    stringEls.forEach(el => el.setAttribute('class', 'stringLine'));
     $('note').classList.add('dim');
     $('centsText').textContent = '';
     $('centsText').className = '';
