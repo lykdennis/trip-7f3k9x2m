@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14161a">
+<title>結他調音器 + 拍子機</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:#14161a; color:#f2f3f5; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
+         min-height:100dvh; display:flex; flex-direction:column; align-items:center; }
+  main { width:100%; max-width:520px; flex:1; display:flex; flex-direction:column;
+         padding:calc(12px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .tabs { display:flex; background:#22252c; border-radius:14px; padding:4px; margin-bottom:12px; }
+  .tabs button { flex:1; border:0; background:transparent; color:#9aa1ad; font-size:18px; font-weight:600;
+                 padding:10px 0; border-radius:10px; cursor:pointer; }
+  .tabs button.active { background:#f2f3f5; color:#14161a; }
+  section { display:none; flex-direction:column; align-items:center; flex:1; }
+  section.active { display:flex; }
+  /* Tuner */
+  #note { font-size:120px; font-weight:700; line-height:1.05; min-height:132px; }
+  #note small { font-size:44px; color:#9aa1ad; font-weight:600; }
+  #note.dim { color:#4a4f59; } #note.dim small { color:#3a3e46; }
+  #centsText { font-size:22px; color:#9aa1ad; min-height:30px; font-variant-numeric:tabular-nums; }
+  #centsText.good { color:#3ddc84; font-weight:700; }
+  .gauge { position:relative; width:100%; height:64px; margin:18px 0 6px; }
+  .gauge .track { position:absolute; left:0; right:0; top:30px; height:4px; background:#2c3038; border-radius:2px; }
+  .gauge .tick { position:absolute; top:22px; width:2px; height:20px; background:#3a3e46; }
+  .gauge .center { position:absolute; left:50%; top:14px; width:3px; height:36px; background:#3ddc84; transform:translateX(-50%); border-radius:2px; }
+  #needle { position:absolute; top:4px; width:6px; height:56px; border-radius:3px; background:#f2f3f5;
+            transform:translateX(-50%); transition:left .07s linear, background .15s; left:50%; }
+  .gaugeLabels { width:100%; display:flex; justify-content:space-between; color:#6b7280; font-size:13px; }
+  #freqText { color:#6b7280; font-size:16px; margin-top:14px; min-height:22px; font-variant-numeric:tabular-nums; }
+  .levelWrap { width:100%; margin-top:22px; }
+  .levelWrap label { color:#6b7280; font-size:13px; }
+  .level { height:8px; background:#22252c; border-radius:4px; overflow:hidden; margin-top:6px; }
+  #levelBar { height:100%; width:0%; background:#ffb020; border-radius:4px; transition:width .06s linear; }
+  .hint { color:#6b7280; font-size:14px; text-align:center; margin-top:16px; line-height:1.6; }
+  #modeRow { display:flex; gap:8px; justify-content:center; margin:6px 0 10px; flex-wrap:wrap; }
+  #modeRow button { border:0; background:#22252c; color:#9aa1ad; font-size:16px; font-weight:600;
+                    padding:9px 16px; border-radius:999px; cursor:pointer; }
+  #modeRow button.active { background:#ffb020; color:#14161a; }
+  #headstock { display:flex; align-items:stretch; justify-content:space-between; width:100%; gap:6px; }
+  .pegs { display:flex; flex-direction:column; justify-content:space-around; gap:10px; }
+  .peg { width:58px; height:58px; border-radius:50%; border:2px solid #2c3038; background:#1b1e24;
+         color:#c8cdd6; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .peg b { font-size:21px; line-height:1; }
+  .peg small { font-size:11px; color:#6b7280; margin-top:2px; }
+  .peg.active { border-color:#ffb020; color:#ffb020; background:#2a2113; }
+  .peg.good { border-color:#3ddc84; color:#3ddc84; background:#12241a; }
+  .peg.good small, .peg.active small { color:inherit; }
+  #tunerCenter { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; }
+  #panelTuner.chromatic .pegs { display:none; }
+  /* Metronome */
+  #bpm { font-size:68px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  #bpmLabel { color:#9aa1ad; font-size:14px; letter-spacing:2px; margin-bottom:2px; }
+  .bpmRow { display:flex; align-items:center; gap:12px; width:100%; margin:4px 0; }
+  .round { width:48px; height:48px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5;
+           font-size:28px; cursor:pointer; flex:none; }
+  .round:active { background:#2c3038; }
+  input[type=range] { flex:1; accent-color:#ffb020; height:36px; }
+  #tapBtn { border:0; background:#22252c; color:#f2f3f5; font-size:17px; font-weight:600;
+            padding:9px 24px; border-radius:12px; cursor:pointer; margin:4px 0 6px; }
+  #tapBtn:active { background:#2c3038; }
+  .rowLabel { align-self:flex-start; color:#9aa1ad; font-size:14px; font-weight:600; margin:10px 0 6px; }
+  .stepper { display:flex; align-items:center; gap:18px; }
+  .stepper .val { font-size:26px; font-weight:700; min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
+  .stepper button { width:42px; height:42px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5; font-size:24px; cursor:pointer; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .chips button { width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
+                  font-size:20px; font-weight:700; cursor:pointer; }
+  .chips button.active { background:#ffb020; color:#14161a; }
+  #pattern { display:flex; gap:8px; justify-content:center; min-height:44px; align-items:center; }
+  #pattern button { border:0; background:transparent; cursor:pointer; padding:6px; }
+  #pattern .dot { display:block; border-radius:50%; margin:0 auto; }
+  #pattern .accent .dot { width:30px; height:30px; background:#ffb020; }
+  #pattern .normal .dot { width:24px; height:24px; background:#8b929e; }
+  #pattern .mute .dot { width:24px; height:24px; background:transparent; border:2px solid #4a4f59; }
+  .legend { color:#6b7280; font-size:13px; margin-top:2px; }
+  #beatDots { display:flex; gap:10px; justify-content:center; margin:12px 0 4px; min-height:16px; }
+  #beatDots span { width:14px; height:14px; border-radius:50%; background:#2c3038; }
+  #beatDots span.on { background:#3ddc84; }
+  #beatDots span.on.first { background:#ffb020; }
+  .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:16px 0; font-size:21px;
+            font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
+  .bigBtn.stop { background:#e5484d; color:#fff; }
+  footer { color:#4a4f59; font-size:12px; padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+</style>
+</head>
+<body>
+<main>
+  <div class="tabs">
+    <button id="tabTuner" class="active">Tuner</button>
+    <button id="tabMetro">拍子機</button>
+  </div>
+
+  <section id="panelTuner" class="active">
+    <div id="modeRow"></div>
+    <div id="headstock">
+      <div class="pegs" id="pegsL"></div>
+      <div id="tunerCenter">
+        <div id="note" class="dim">--</div>
+        <div id="centsText"></div>
+        <div class="gauge">
+          <div class="track"></div>
+          <div class="tick" style="left:10%"></div><div class="tick" style="left:30%"></div>
+          <div class="tick" style="left:70%"></div><div class="tick" style="left:90%"></div>
+          <div class="center"></div>
+          <div id="needle"></div>
+        </div>
+        <div class="gaugeLabels"><span>♭ -50</span><span>0</span><span>+50 ♯</span></div>
+        <div id="freqText"></div>
+      </div>
+      <div class="pegs" id="pegsR"></div>
+    </div>
+    <div class="levelWrap">
+      <label>輸入音量</label>
+      <div class="level"><div id="levelBar"></div></div>
+    </div>
+    <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br>㩒弦鈕可以聽嗰條弦嘅標準音。變綠即係準（±3 cents 內）。</div>
+  </section>
+
+  <section id="panelMetro">
+    <div id="bpm">80</div>
+    <div id="bpmLabel">BPM</div>
+    <div class="bpmRow">
+      <button class="round" id="bpmMinus">−</button>
+      <input type="range" id="bpmSlider" min="20" max="300" value="80">
+      <button class="round" id="bpmPlus">+</button>
+    </div>
+    <button id="tapBtn">Tap Tempo</button>
+
+    <div class="rowLabel">每小節拍數</div>
+    <div class="stepper">
+      <button id="beatsMinus">−</button><div class="val" id="beatsVal">4</div><button id="beatsPlus">+</button>
+    </div>
+
+    <div class="rowLabel">Subdivision（每拍分幾多）</div>
+    <div class="chips" id="subChips"></div>
+
+    <div class="rowLabel">Accent Pattern（㩒粒點切換）</div>
+    <div id="pattern"></div>
+    <div class="legend">橙大點 = 重音　灰點 = 正常　空心 = 靜音</div>
+
+    <div id="beatDots"></div>
+    <button id="metroBtn" class="bigBtn">開始</button>
+  </section>
+</main>
+<footer id="ver">A4 = 440 Hz · 學生版 v1</footer>
+
+<script src="pitch.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem('gt-settings')) || {}; } catch { return {}; } },
+  save(s) { try { localStorage.setItem('gt-settings', JSON.stringify(s)); } catch {} }
+};
+const settings = Object.assign({ bpm: 80, beats: 4, subdiv: 1, pattern: [2], mode: 'guitar' }, store.load());
+settings.subdiv = Math.max(1, Math.min(6, settings.subdiv || 1));
+if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.subdiv)
+  settings.pattern = Array.from({ length: settings.subdiv }, (_, i) => i === 0 ? 2 : 1);
+const persist = () => store.save(settings);
+
+/* ---------- Wake lock ---------- */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => wakeLock = null);
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && (tunerOn || metroOn)) keepAwake(true);
+});
+
+/* ---------- Tabs ---------- */
+function showTab(metro) {
+  $('tabTuner').classList.toggle('active', !metro);
+  $('tabMetro').classList.toggle('active', metro);
+  $('panelTuner').classList.toggle('active', !metro);
+  $('panelMetro').classList.toggle('active', metro);
+  if (metro && tunerOn) stopTuner();
+  if (!metro) { if (metroOn) stopMetro(); if (!tunerOn) startTuner(); }
+}
+$('tabTuner').onclick = () => showTab(false);
+$('tabMetro').onclick = () => showTab(true);
+
+/* ---------- Tuner ---------- */
+const NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+let tunerOn = false, audioCtx = null, analyser = null, micStream = null, rafId = null;
+let trackReader = null, tunerGen = 0;
+let recorder = null, recorderTimer = null, recorderActive = false;
+let freqHistory = [], lastHeard = 0;
+const buf = new Float32Array(8192);
+
+async function startTuner() {
+  if (tunerOn) return;
+  const gen = ++tunerGen;
+  // Native Android shell: mic capture + pitch detection run in native code,
+  // which starts on app open with no tap.
+  if (window.AndroidTuner) {
+    tunerOn = true;
+    keepAwake(true);
+    if (!AndroidTuner.start()) {
+      tunerOn = false;
+      $('centsText').textContent = '請俾咪高峰權限';
+    }
+    return;
+  }
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch (e) {
+    $('centsText').textContent = '用唔到咪高峰，㩒一下畫面再試';
+    return;
+  }
+  if (gen !== tunerGen) { micStream.getTracks().forEach(t => t.stop()); return; }
+  tunerOn = true;
+  keepAwake(true);
+
+  // Preferred path: read raw mic frames directly. This needs no user tap,
+  // unlike AudioContext which Chrome keeps suspended until a gesture.
+  const track = micStream.getAudioTracks()[0];
+  if (window.MediaStreamTrackProcessor && track) {
+    try {
+      const processor = new MediaStreamTrackProcessor({ track });
+      trackReader = processor.readable.getReader();
+      readTrackFrames(gen);
+      return;
+    } catch (e) { trackReader = null; }
+  }
+  // Fallback: AnalyserNode (may need one tap to resume the context).
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume().catch(() => {});
+  // Installed PWAs get autoplay privilege; retry briefly in case it kicks in after load.
+  let tries = 0;
+  const retry = setInterval(() => {
+    if (!audioCtx || audioCtx.state === 'running' || ++tries > 20) {
+      clearInterval(retry);
+      if (audioCtx && audioCtx.state === 'running') stopRecorderLoop();
+    } else audioCtx.resume().catch(() => {});
+  }, 250);
+  // Chrome blocks AudioContext until a tap even in an installed PWA on some
+  // devices. MediaRecorder has no such restriction, so use short recorded
+  // clips for tuning until the first tap unlocks real-time audio.
+  setTimeout(() => {
+    if (gen === tunerGen && tunerOn && audioCtx && audioCtx.state !== 'running')
+      startRecorderLoop(gen);
+  }, 350);
+  const src = audioCtx.createMediaStreamSource(micStream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 8192;
+  src.connect(analyser);
+  loopTuner(gen);
+}
+
+async function readTrackFrames(gen) {
+  const ring = new Float32Array(8192);
+  let filled = 0, sinceRun = 0;
+  try {
+    while (gen === tunerGen) {
+      const { value: frame, done } = await trackReader.read();
+      if (done) break;
+      if (!frame) continue;
+      const n = frame.numberOfFrames, sr = frame.sampleRate;
+      const tmp = new Float32Array(n);
+      try { frame.copyTo(tmp, { planeIndex: 0, format: 'f32-planar' }); } catch (e) {}
+      frame.close();
+      if (n >= ring.length) {
+        ring.set(tmp.subarray(n - ring.length));
+        filled = ring.length;
+      } else {
+        ring.copyWithin(0, n);
+        ring.set(tmp, ring.length - n);
+        filled = Math.min(ring.length, filled + n);
+      }
+      sinceRun += n;
+      if (filled >= ring.length && sinceRun >= 1024) {
+        sinceRun = 0;
+        processSamples(ring, sr);
+      }
+    }
+  } catch (e) { /* reader cancelled on stop */ }
+}
+
+function startRecorderLoop(gen) {
+  if (recorderActive || !window.MediaRecorder || !micStream) return;
+  recorderActive = true;
+  recorderCycle(gen);
+}
+function stopRecorderLoop() {
+  recorderActive = false;
+  if (recorderTimer) clearTimeout(recorderTimer);
+  if (recorder && recorder.state === 'recording') { try { recorder.stop(); } catch (e) {} }
+  recorder = null;
+}
+function recorderCycle(gen) {
+  if (!recorderActive || gen !== tunerGen || !micStream) return;
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', '']
+    .find(m => !m || MediaRecorder.isTypeSupported(m));
+  let rec;
+  try {
+    rec = new MediaRecorder(micStream,
+      mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+  } catch (e) { recorderActive = false; return; }
+  recorder = rec;
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    if (recorderActive && gen === tunerGen) recorderCycle(gen);
+    if (!chunks.length || gen !== tunerGen) return;
+    try {
+      const ab = await new Blob(chunks).arrayBuffer();
+      const off = new OfflineAudioContext(1, 1, 48000);
+      const decoded = await off.decodeAudioData(ab);
+      const data = decoded.getChannelData(0);
+      if (data.length >= 8192 && gen === tunerGen)
+        processSamples(data.subarray(data.length - 8192), decoded.sampleRate, true);
+    } catch (e) {}
+  };
+  try { rec.start(); } catch (e) { recorderActive = false; return; }
+  recorderTimer = setTimeout(() => { try { rec.stop(); } catch (e) {} }, 180);
+}
+
+function stopTuner() {
+  tunerOn = false;
+  tunerGen++;
+  stopRecorderLoop();
+  if (window.AndroidTuner) AndroidTuner.stop();
+  if (rafId) cancelAnimationFrame(rafId);
+  if (trackReader) { trackReader.cancel().catch(() => {}); trackReader = null; }
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  micStream = null; analyser = null; freqHistory = [];
+  $('note').className = 'dim'; $('note').textContent = '--';
+  $('centsText').textContent = '';
+  $('centsText').className = '';
+  $('freqText').textContent = '';
+  $('levelBar').style.width = '0%';
+  $('needle').style.left = '50%';
+  if (!metroOn) keepAwake(false);
+}
+
+function loopTuner(gen) {
+  if (!tunerOn || gen !== tunerGen) return;
+  rafId = requestAnimationFrame(() => loopTuner(gen));
+  analyser.getFloatTimeDomainData(buf);
+  processSamples(buf, audioCtx.sampleRate);
+}
+
+function processSamples(samples, sampleRate, noSmooth) {
+  processPitch(yinPitch(samples, sampleRate), noSmooth);
+}
+window.__nativePitch = (freq, confidence, rms) => {
+  if (!tunerOn && $('panelTuner').classList.contains('active')) tunerOn = true;
+  if (tunerOn) processPitch({ freq, confidence, rms });
+};
+window.__retryTuner = () => {
+  if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
+};
+/* ---------- Instrument modes (student version) ---------- */
+const MODES = {
+  guitar: { label: '結他', strings: [
+    { n: 'E', f: 82.41, s: '6弦' }, { n: 'A', f: 110.00, s: '5弦' },
+    { n: 'D', f: 146.83, s: '4弦' }, { n: 'G', f: 196.00, s: '3弦' },
+    { n: 'B', f: 246.94, s: '2弦' }, { n: 'E', f: 329.63, s: '1弦' } ] },
+  bass: { label: 'Bass', strings: [
+    { n: 'E', f: 41.20, s: '4弦' }, { n: 'A', f: 55.00, s: '3弦' },
+    { n: 'D', f: 73.42, s: '2弦' }, { n: 'G', f: 98.00, s: '1弦' } ] },
+  ukulele: { label: 'Ukulele', strings: [
+    { n: 'G', f: 392.00, s: '4弦' }, { n: 'C', f: 261.63, s: '3弦' },
+    { n: 'E', f: 329.63, s: '2弦' }, { n: 'A', f: 440.00, s: '1弦' } ] },
+  chromatic: { label: 'Chromatic', strings: null }
+};
+let pegEls = [], toneUntil = 0, toneCtx = null;
+function renderModes() {
+  const row = $('modeRow'); row.innerHTML = '';
+  Object.keys(MODES).forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = MODES[k].label;
+    b.className = k === settings.mode ? 'active' : '';
+    b.onclick = () => { settings.mode = k; persist(); renderModes(); };
+    row.appendChild(b);
+  });
+  $('panelTuner').classList.toggle('chromatic', settings.mode === 'chromatic');
+  const L = $('pegsL'), R = $('pegsR');
+  L.innerHTML = ''; R.innerHTML = ''; pegEls = [];
+  const strings = MODES[settings.mode].strings;
+  if (!strings) return;
+  const half = Math.ceil(strings.length / 2);
+  strings.forEach((st, i) => {
+    const b = document.createElement('button');
+    b.className = 'peg';
+    b.innerHTML = '<b>' + st.n + '</b><small>' + st.s + '</small>';
+    b.onclick = () => playRefTone(st.f);
+    (i < half ? L : R).appendChild(b);
+    pegEls.push(b);
+  });
+}
+function playRefTone(freq) {
+  toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)();
+  toneCtx.resume().catch(() => {});
+  const t = toneCtx.currentTime;
+  const gain = toneCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+  gain.connect(toneCtx.destination);
+  [[1, 1], [2, 0.4], [3, 0.15]].forEach(([mult, amp]) => {
+    const o = toneCtx.createOscillator();
+    o.type = 'sine'; o.frequency.value = freq * mult;
+    const g = toneCtx.createGain(); g.gain.value = amp;
+    o.connect(g); g.connect(gain);
+    o.start(t); o.stop(t + 2.6);
+  });
+  toneUntil = performance.now() + 2600; // don't let the mic tune to the reference tone
+}
+function processPitch(r, noSmooth) {
+  $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
+  const now = performance.now();
+  if (now < toneUntil) return;
+  if (r.freq > 0 && r.confidence > 0.75) {
+    lastHeard = now;
+    if (freqHistory.length && Math.abs(1200 * Math.log2(r.freq / freqHistory[freqHistory.length - 1])) > 150)
+      freqHistory = [];
+    freqHistory.push(r.freq);
+    if (freqHistory.length > 3) freqHistory.shift();
+    const sorted = [...freqHistory].sort((a, b) => a - b);
+    const freq = noSmooth ? r.freq : sorted[Math.floor(sorted.length / 2)];
+    const midi = 69 + 12 * Math.log2(freq / 440);
+    const nearest = Math.round(midi);
+    let cents = Math.round((midi - nearest) * 100);
+    let name = NOTE_NAMES[((nearest % 12) + 12) % 12];
+    let octave = Math.floor(nearest / 12) - 1;
+    const strings = MODES[settings.mode].strings;
+    if (strings) {
+      let best = 0, bestCents = Infinity;
+      strings.forEach((st, i) => {
+        const c = 1200 * Math.log2(freq / st.f);
+        if (Math.abs(c) < Math.abs(bestCents)) { bestCents = c; best = i; }
+      });
+      cents = Math.round(bestCents);
+      name = strings[best].n; octave = '';
+      const goodPeg = Math.abs(cents) <= 3;
+      pegEls.forEach((el, i) => {
+        el.className = 'peg' + (i === best ? (goodPeg ? ' good' : ' active') : '');
+      });
+    }
+    $('note').className = '';
+    $('note').innerHTML = name + (octave === '' ? '' : '<small>' + octave + '</small>');
+    const good = Math.abs(cents) <= 3;
+    $('centsText').textContent = good ? '✓ 準' : (cents > 0 ? '+' + cents + ' cents（偏高）' : cents + ' cents（偏低）');
+    $('centsText').className = good ? 'good' : '';
+    $('freqText').textContent = freq.toFixed(1) + ' Hz';
+    $('needle').style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
+    $('needle').style.background = good ? '#3ddc84' : '#f2f3f5';
+  } else if (now - lastHeard > 1500 && lastHeard) {
+    pegEls.forEach(el => el.className = 'peg');
+    $('note').classList.add('dim');
+    $('centsText').textContent = '';
+    $('centsText').className = '';
+  }
+}
+
+// Auto-start on open; tap is only a fallback if the browser blocks audio.
+window.addEventListener('pageshow', () => { if (audioCtx) audioCtx.resume().catch(() => {}); });
+document.addEventListener('pointerdown', () => {
+  if (audioCtx && audioCtx.state === 'suspended')
+    audioCtx.resume().then(() => stopRecorderLoop()).catch(() => {});
+  if (!tunerOn && $('panelTuner').classList.contains('active')) startTuner();
+});
+
+/* ---------- Metronome ---------- */
+let metroOn = false, metroCtx = null, masterGain = null;
+let nextTime = 0, curBeat = 0, curSub = 0, timerId = null, drawQueue = [], drawRaf = null;
+
+function renderMetro() {
+  $('bpm').textContent = settings.bpm;
+  $('bpmSlider').value = settings.bpm;
+  $('beatsVal').textContent = settings.beats;
+  const chips = $('subChips'); chips.innerHTML = '';
+  for (let n = 1; n <= 6; n++) {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.className = n === settings.subdiv ? 'active' : '';
+    b.onclick = () => {
+      settings.subdiv = n;
+      settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
+      persist(); renderMetro();
+    };
+    chips.appendChild(b);
+  }
+  const pat = $('pattern'); pat.innerHTML = '';
+  settings.pattern.forEach((v, i) => {
+    const b = document.createElement('button');
+    b.className = v === 2 ? 'accent' : v === 1 ? 'normal' : 'mute';
+    b.innerHTML = '<span class="dot"></span>';
+    b.onclick = () => { settings.pattern[i] = v === 2 ? 1 : v === 1 ? 0 : 2; persist(); renderMetro(); };
+    pat.appendChild(b);
+  });
+  const dots = $('beatDots'); dots.innerHTML = '';
+  for (let i = 0; i < settings.beats; i++) dots.appendChild(document.createElement('span'));
+}
+function setBpm(v) {
+  settings.bpm = Math.max(20, Math.min(300, Math.round(v)));
+  persist(); renderMetro();
+}
+$('bpmSlider').oninput = e => setBpm(+e.target.value);
+$('bpmMinus').onclick = () => setBpm(settings.bpm - 1);
+$('bpmPlus').onclick = () => setBpm(settings.bpm + 1);
+$('beatsMinus').onclick = () => { settings.beats = Math.max(1, settings.beats - 1); persist(); renderMetro(); };
+$('beatsPlus').onclick = () => { settings.beats = Math.min(12, settings.beats + 1); persist(); renderMetro(); };
+
+let tapTimes = [];
+$('tapBtn').onclick = () => {
+  const now = performance.now();
+  tapTimes = tapTimes.filter(t => now - t < 2000);
+  tapTimes.push(now);
+  if (tapTimes.length >= 2) {
+    const intervals = [];
+    for (let i = 1; i < tapTimes.length; i++) intervals.push(tapTimes[i] - tapTimes[i - 1]);
+    const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    setBpm(60000 / avg);
+  }
+};
+
+function click(time, kind) {
+  const spec = { down: [2093, 1.0], accent: [1568, 0.9], beat: [1175, 0.8], sub: [880, 0.45] }[kind];
+  if (!spec) return;
+  const osc = metroCtx.createOscillator(), g = metroCtx.createGain();
+  osc.type = 'sine'; osc.frequency.value = spec[0];
+  g.gain.setValueAtTime(spec[1], time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+  osc.connect(g).connect(masterGain);
+  osc.start(time); osc.stop(time + 0.07);
+}
+function scheduleStep() {
+  const v = settings.pattern[curSub];
+  if (v > 0) {
+    let kind;
+    if (curSub === 0 && curBeat === 0) kind = 'down';
+    else if (v === 2) kind = 'accent';
+    else if (curSub === 0) kind = 'beat';
+    else kind = 'sub';
+    click(nextTime, kind);
+  }
+  if (curSub === 0) drawQueue.push({ beat: curBeat, time: nextTime });
+  nextTime += 60 / settings.bpm / settings.subdiv;
+  curSub++;
+  if (curSub >= settings.subdiv) { curSub = 0; curBeat = (curBeat + 1) % settings.beats; }
+}
+function scheduler() {
+  while (nextTime < metroCtx.currentTime + 0.12) scheduleStep();
+}
+function drawBeats() {
+  if (!metroOn) return;
+  drawRaf = requestAnimationFrame(drawBeats);
+  const now = metroCtx.currentTime;
+  let current = null;
+  while (drawQueue.length && drawQueue[0].time <= now) current = drawQueue.shift();
+  if (current) {
+    [...$('beatDots').children].forEach((el, i) => {
+      el.className = i === current.beat ? 'on' + (i === 0 ? ' first' : '') : '';
+    });
+  }
+}
+async function startMetro() {
+  metroCtx = metroCtx || new (window.AudioContext || window.webkitAudioContext)();
+  await metroCtx.resume();
+  if (!masterGain) { masterGain = metroCtx.createGain(); masterGain.gain.value = 0.9; masterGain.connect(metroCtx.destination); }
+  metroOn = true; curBeat = 0; curSub = 0; drawQueue = [];
+  nextTime = metroCtx.currentTime + 0.06;
+  timerId = setInterval(scheduler, 25);
+  scheduler(); drawBeats(); keepAwake(true);
+  $('metroBtn').textContent = '停止';
+  $('metroBtn').classList.add('stop');
+}
+function stopMetro() {
+  metroOn = false;
+  if (timerId) clearInterval(timerId);
+  if (drawRaf) cancelAnimationFrame(drawRaf);
+  [...$('beatDots').children].forEach(el => el.className = '');
+  $('metroBtn').textContent = '開始';
+  $('metroBtn').classList.remove('stop');
+  if (!tunerOn) keepAwake(false);
+}
+$('metroBtn').onclick = () => metroOn ? stopMetro() : startMetro();
+
+renderModes();
+renderMetro();
+$('ver').textContent += window.AndroidTuner ? ' · native'
+  : navigator.userAgent.includes('GuitarToolApp') ? ' · app-no-bridge' : ' · web';
+startTuner();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
