@@ -805,6 +805,124 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function mapsUrl(q){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);}
 
+/* ---------- 返回鍵關閉彈出畫面 ----------
+   每開一層彈出畫面（附件預覽、地圖同入面嘅 pin popup／提示
+   橫幅、加地點表單、新增分類、管理分類同入面嘅編輯／刪除
+   確認、搜尋結果）就 pushState 一個 history entry，手機㩒
+   「返回」嗰陣 popstate 關最上層，唔會離開 app；用掣、Esc、
+   儲存、取消等方法關閉嗰陣就 history.back() 消耗返自己嗰個
+   entry，popstate 認得係自己觸發就唔再處理，唔會重複關、
+   唔會跳頁。唔按次序關閉（例如表單同管理分類一齊開，先關
+   底嗰層）留低嘅 entry 會標記作廢，之後返回經過嗰陣自動
+   跳過，唔使㩒多幾次。冇彈出畫面開住嗰陣㩒返回就照舊
+   離開，唔攔截。 */
+var layerStack=[];       /* 開住嘅層，順序跟開啟次序，尾係最上層 */
+var layerSeq=0;          /* 每個 history entry 嘅序號，0 係底層頁面 */
+var layerCurrentSeq=0;   /* 而家 history 位置嘅序號 */
+var layerDead={};        /* 已關閉但 entry 仲喺 history 入面嘅序號 */
+var layerSuppressPop=0;  /* 自己 history.back() 觸發、要忽略嘅 popstate 數目 */
+var layerPendingPush=[]; /* 等緊 back 完成先 pushState 嘅層 */
+var layerFlushTimer=null;
+try{history.replaceState({jpLayer:0},"");}catch(e){}
+try{history.scrollRestoration="manual";}catch(e){}
+function layerFind(id){
+  for(var i=0;i<layerStack.length;i++)
+    if(layerStack[i].id===id)return i;
+  return -1;
+}
+function layerPush(entry){
+  try{
+    history.pushState({jpLayer:entry.seq,jpLayerId:entry.id},"");
+    entry.pushed=true;
+    layerCurrentSeq=entry.seq;
+  }catch(e){}
+}
+function layerFlushPending(){
+  if(layerSuppressPop>0)return;
+  var queue=layerPendingPush;
+  layerPendingPush=[];
+  queue.forEach(function(entry){
+    var i=layerFind(entry.id);
+    if(i>-1&&layerStack[i]===entry&&!entry.pushed)layerPush(entry);
+  });
+}
+function layerScheduleFlush(){
+  if(layerFlushTimer)return;
+  layerFlushTimer=setTimeout(function(){
+    layerFlushTimer=null;
+    /* history.back() 冇觸發 popstate（例如已經喺第一個 entry）
+       就唔好再等，照 push，免得之後返回冇 entry 消耗 */
+    if(layerSuppressPop>0&&layerPendingPush.length){
+      layerSuppressPop=0;
+      layerFlushPending();
+    }
+  },400);
+}
+function layerOpened(id,closeFn){
+  var i=layerFind(id);
+  if(i>-1){layerStack[i].close=closeFn;return;}
+  var entry={id:id,close:closeFn,seq:++layerSeq,pushed:false};
+  layerStack.push(entry);
+  /* 有自己嘅 back 未完成嗰陣即刻 pushState，之後 back 落嚟
+     會令 history 位置同開住嘅層對唔上（返回會跳過一層），
+     所以等 popstate 完成先 push */
+  if(layerSuppressPop>0){
+    layerPendingPush.push(entry);
+    layerScheduleFlush();
+  }else layerPush(entry);
+}
+function layerHistoryBack(){
+  layerSuppressPop++;
+  try{history.back();}
+  catch(e){layerSuppressPop--;}
+}
+function layerClosed(id){
+  var i=layerFind(id);
+  if(i===-1)return;
+  var entry=layerStack[i];
+  var wasTop=i===layerStack.length-1;
+  layerStack.splice(i,1);
+  if(!entry.pushed)return;
+  layerDead[entry.seq]=true;
+  if(wasTop)layerHistoryBack();
+}
+function layerClose(id){
+  var i=layerFind(id);
+  if(i===-1)return;
+  try{layerStack[i].close();}catch(e){}
+  layerClosed(id); /* close 本身應該已經通知，呢度係保險 */
+}
+function layerCloseAll(ids){
+  /* 由最上層開始關，避免留低作廢 entry */
+  ids.slice().sort(function(a,b){return layerFind(b)-layerFind(a);})
+    .forEach(layerClose);
+}
+window.addEventListener("popstate",function(ev){
+  var landed=ev.state&&typeof ev.state.jpLayer==="number"?
+    ev.state.jpLayer:0;
+  var forward=landed>layerCurrentSeq;
+  layerCurrentSeq=landed;
+  if(layerSuppressPop>0){
+    layerSuppressPop--;
+    /* 自己 back 落咗作廢 entry，而且冇其他 back 排緊隊，
+       就再 back 跳過佢，落返仲開住嗰層或者底層頁面 */
+    if(layerDead[landed]&&layerSuppressPop===0)layerHistoryBack();
+  }else if(!forward){
+    if(layerStack.length){
+      var entry=layerStack.pop();
+      if(entry.pushed)layerDead[entry.seq]=true;
+      try{entry.close();}catch(e){}
+      layerClosed(entry.id); /* 保險：close 入面通知過就係 no-op */
+    }
+    /* 落咗作廢 entry（之前唔按次序關閉留低嘅）就跳過佢，
+       唔好要用家再㩒多次返回先出到去 */
+    if(layerDead[landed])layerHistoryBack();
+  }
+  /* 前進（forward）唔重開已關嘅層，照舊 */
+  layerFlushPending();
+});
+
+
 /* ---------- 唯讀資料（快照 2026-12-18，跟旅行小工具全份行程＋待辦同步） ----------
    分類 kind：flight 航班／transport 交通／hotel 住宿／attraction 景點／
    food 餐飲／other 其他。每項有 remarks；交通有 mode（交通方式，mode="其他"
@@ -1249,10 +1367,12 @@ function openPreview(label,pages,trigger){
   var ov=document.getElementById("previewOverlay");
   ov.hidden=false;ov.classList.add("open");
   document.body.style.overflow="hidden";
+  layerOpened("preview",closePreview);
   previewRender();
   document.getElementById("previewClose").focus();
 }
 function closePreview(){
+  layerClosed("preview");
   var ov=document.getElementById("previewOverlay");
   ov.classList.remove("open");ov.hidden=true;
   document.body.style.overflow="";
@@ -1779,9 +1899,17 @@ renderTodos();
 
 /* ---------- 全域搜尋（行程／待辦／Wishlist／行李／有用資訊） ---------- */
 var searchInput=document.getElementById("search"), searchBox=document.getElementById("searchResults");
+function closeSearchResults(){
+  searchBox.innerHTML="";
+  layerClosed("search");
+}
+function syncSearchLayer(){
+  if(searchBox.innerHTML)layerOpened("search",closeSearchResults);
+  else layerClosed("search");
+}
 function runSearch(){
   var q=searchInput.value.trim().toLowerCase();
-  if(!q){searchBox.innerHTML="";return;}
+  if(!q){closeSearchResults();return;}
   var hits=[];
   /* 只搜尋標記為顯示嘅項目同附件，隱藏嘅唔會俾人搜到 */
   visibleItinerary().forEach(function(it){
@@ -1841,15 +1969,16 @@ function runSearch(){
   }).join(""):'<p style="color:var(--muted);margin:4px 6px">搵唔到「'+esc(searchInput.value.trim())+"」</p>";
   searchBox.querySelectorAll("button").forEach(function(b){
     b.addEventListener("click",function(){
-      searchInput.value="";searchBox.innerHTML="";
+      searchInput.value="";closeSearchResults();
       showTab(b.dataset.tab);
     });
   });
+  syncSearchLayer();
 }
 searchInput.addEventListener("input",runSearch);
 searchInput.addEventListener("focus",runSearch);
 document.addEventListener("click",function(ev){
-  if(!ev.target.closest||!ev.target.closest(".search-wrap"))searchBox.innerHTML="";
+  if(!ev.target.closest||!ev.target.closest(".search-wrap"))closeSearchResults();
 });
 
 /* ---------- 個人資料（只存呢部機） ---------- */
@@ -2577,6 +2706,7 @@ function renderWish(){
       document.getElementById("wNote").value=w.note||"";
       document.getElementById("wishFormTitle").textContent="編輯地點";
       wishForm.classList.add("open");
+      syncWishFormLayer();
       /* 編輯已有地點：已定位只顯示一句，未定位短提示；短連結未解析嘅下面即刻解析 */
       if(formResolved||extractCoords(w.link||"")||knownCoordsForName(w.name))
         setLinkHint("✓ 已解析","ok");
@@ -2597,13 +2727,23 @@ document.getElementById("wishAddBtn").addEventListener("click",function(){
   renderWishCatOptions();
   document.getElementById("wishFormTitle").textContent="加地點";
   wishForm.classList.toggle("open");
+  syncWishFormLayer();
   if(wishForm.classList.contains("open"))wLinkInput.focus();
 });
-document.getElementById("wishCancelBtn").addEventListener("click",function(){
+function cancelWishForm(){
+  closeCatAddPanel();
   wishForm.classList.remove("open");editingId=null;resetFormResolveState();
-  setLinkHint("");wishForm.reset();closeCatAddPanel();
+  setLinkHint("");wishForm.reset();
   renderWishCatOptions();
-});
+  syncWishFormLayer();
+}
+function syncWishFormLayer(){
+  if(wishForm.classList.contains("open"))
+    layerOpened("wishForm",cancelWishForm);
+  else layerClosed("wishForm");
+}
+document.getElementById("wishCancelBtn")
+  .addEventListener("click",cancelWishForm);
 wishForm.addEventListener("submit",function(e){
   e.preventDefault();
   var linkRaw=wLinkInput.value.trim();
@@ -2660,7 +2800,7 @@ wishForm.addEventListener("submit",function(e){
     backgroundResolveWish(savedId,link);
   clearLegacyAreaOptions();wishForm.reset();closeCatAddPanel();
   renderWishCatOptions();
-  wishForm.classList.remove("open");saveWish();
+  wishForm.classList.remove("open");syncWishFormLayer();saveWish();
 });
 /* 新增自訂分類：打名＋揀顏色（色板或者自訂色），存本機；
    改名／改色／刪除喺「管理分類」做。 */
@@ -2705,6 +2845,7 @@ function closeCatAddPanel(){
   wCatAddToggle.textContent="＋ 新增分類";
   wCatNewName.value="";
   setCatHint("");
+  layerClosed("catAdd");
 }
 wCatAddToggle.addEventListener("click",function(){
   var open=wCatAddPanel.hidden;
@@ -2713,6 +2854,7 @@ wCatAddToggle.addEventListener("click",function(){
     wCatAddToggle.setAttribute("aria-expanded","true");
     wCatAddToggle.textContent="收起";
     setCatHint("");
+    layerOpened("catAdd",closeCatAddPanel);
     wCatNewName.focus();
   }else closeCatAddPanel();
 });
@@ -2784,6 +2926,14 @@ function setCatEditColor(color){
     b.setAttribute("aria-checked",on?"true":"false");
     b.textContent=on?"✓":"";
   });
+}
+function closeCatInner(){
+  catEditName=null;catDeleteName=null;
+  renderCatManageList();
+}
+function syncCatInnerLayer(){
+  if(catEditName||catDeleteName)layerOpened("catInner",closeCatInner);
+  else layerClosed("catInner");
 }
 function renderCatManageList(){
   if(!wishCatManageList)return;
@@ -2898,6 +3048,7 @@ function renderCatManageList(){
       b.addEventListener("click",function(){
         saveCatEdit(b.dataset.catEditSave);});
     });
+  syncCatInnerLayer();
 }
 function saveCatEdit(oldName){
   if(!oldName)return;
@@ -2966,16 +3117,23 @@ function deleteWishCategory(name){
   setCatManageHint("已刪除「"+name+"」"+
     (moved?"，"+moved+" 個地點改歸「其他」":"")+"。","ok");
 }
+function closeCatManagePanel(){
+  if(wishCatManagePanel.hidden)return;
+  layerClose("catInner");
+  wishCatManagePanel.hidden=true;
+  wishCatManageBtn.setAttribute("aria-expanded","false");
+  wishCatManageBtn.textContent="管理分類";
+  layerClosed("catManage");
+}
 wishCatManageBtn.addEventListener("click",function(){
-  var open=wishCatManagePanel.hidden;
-  wishCatManagePanel.hidden=!open;
-  wishCatManageBtn.setAttribute("aria-expanded",open?"true":"false");
-  wishCatManageBtn.textContent=open?"收起管理分類":"管理分類";
-  if(open){
-    catEditName=null;catDeleteName=null;
-    setCatManageHint("");
-    renderCatManageList();
-  }
+  if(!wishCatManagePanel.hidden){closeCatManagePanel();return;}
+  wishCatManagePanel.hidden=false;
+  wishCatManageBtn.setAttribute("aria-expanded","true");
+  wishCatManageBtn.textContent="收起管理分類";
+  catEditName=null;catDeleteName=null;
+  setCatManageHint("");
+  renderCatManageList();
+  layerOpened("catManage",closeCatManagePanel);
 });
 renderCatSwatches();
 renderWishCatOptions();
@@ -3158,8 +3316,12 @@ function showMapBanner(msg,detail,opts){
   mapEls.diag.hidden=!opts.diag;
   if(opts.diag)refreshDiagText();
   mapEls.banner.hidden=false;
+  layerOpened("mapBanner",hideMapBanner);
 }
-function hideMapBanner(){mapEls.banner.hidden=true;}
+function hideMapBanner(){
+  mapEls.banner.hidden=true;
+  layerClosed("mapBanner");
+}
 /* 底圖載入成功只收起底圖／key 相關提示，唔好遮住未定位嘅提示 */
 function hideTileBanner(){
   if(/底圖|API key/.test(mapEls.bannerMsg.textContent))hideMapBanner();
@@ -3622,7 +3784,16 @@ function renderMapListAndPins(){
   renderMap();
 }
 var popupSize=null;
-function hideMapPopup(){mapEls.popup.hidden=true;popupSize=null;}
+function hideMapPopup(){
+  mapEls.popup.hidden=true;popupSize=null;
+  layerClosed("mapPopup");
+}
+function closeMapPopup(){
+  mapState.selectedId=null;
+  Object.keys(pinEls).forEach(function(id){
+    pinEls[id].classList.remove("selected");});
+  hideMapPopup();
+}
 function selectMapPlace(w,opts){
   opts=opts||{};
   mapState.selectedId=w.id;
@@ -3665,12 +3836,9 @@ function selectMapPlace(w,opts){
     (link?'<div class="actions"><a href="'+esc(link)+
       '" target="_blank" rel="noopener">Google Maps ↗</a></div>':"");
   mapEls.popup.hidden=false;popupSize=null;
+  layerOpened("mapPopup",closeMapPopup);
   mapEls.popup.querySelector(".map-popup-close")
-    .addEventListener("click",function(){
-      mapState.selectedId=null;hideMapPopup();
-      Object.keys(pinEls).forEach(function(id){
-        pinEls[id].classList.remove("selected");});
-    });
+    .addEventListener("click",closeMapPopup);
   if(opts.fly)flyMapTo(coords.lat,coords.lng,Math.max(mapState.zoom,15));
   else renderMap();
 }
@@ -4199,6 +4367,7 @@ function openWishMap(){
   cachedSheetH=null;popupSize=null;
   document.documentElement.style.overflow="hidden";
   document.body.style.overflow="hidden";
+  layerOpened("wishMap",closeWishMap);
   renderMapFilters();
   renderMapListAndPins();
   fitMapToItems(false);
@@ -4207,6 +4376,7 @@ function openWishMap(){
   document.getElementById("wishMapClose").focus();
 }
 function closeWishMap(){
+  layerCloseAll(["mapPopup","mapBanner"]);
   mapState.open=false;
   stopGps();
   if(mapState.animId){cancelAnimationFrame(mapState.animId);mapState.animId=null;}
@@ -4214,6 +4384,7 @@ function closeWishMap(){
   mapEls.overlay.hidden=true;
   document.documentElement.style.overflow="";
   document.body.style.overflow="";
+  layerClosed("wishMap");
   document.getElementById("wishMapBtn").focus();
 }
 document.getElementById("wishMapBtn").addEventListener("click",openWishMap);
