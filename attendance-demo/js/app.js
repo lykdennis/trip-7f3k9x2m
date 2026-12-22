@@ -193,6 +193,109 @@
       for (var i = 0; i < 4; i++) dots += '<span class="' + (i < ts.inTerm ? 'on' : 'off') + '">●</span>';
       bits.push('第 ' + ts.currentTerm + ' 期 <span class="dots" style="font-size:15px">' + dots + '</span> ' + ts.inTerm + '/4');
       if (ts.feeDue) badge = '<span class="badge due">未收下一期</span>';
+    } else if (s.type === 'monthly') {
+      var led = L.monthlyLedger(s, state.lessons, state.settlements);
+      var cur = led.months.filter(function (m) { return m.month === today.slice(0, 7); })[0];
+      bits.push(cur ? ('本月已上 ' + cur.counted + ' 堂') : '本月未排堂');
+      if (led.carryBalance) bits.push('撥堂餘額 ' + led.carryBalance + ' 堂');
+      var unpaid = led.months.filter(function (m) { return !m.paid && m.dueLessons > 0 && m.month <= today.slice(0, 7); });
+      if (unpaid.length) badge = '<span class="badge due">未收 ' + unpaid[unpaid.length - 1].dueLessons + ' 堂</span>';
+    } else {
+      var counts = L.groupMonthlyCounts(s, state.lessons);
+      var last = counts[counts.length - 1];
+      bits.push(last ? (last.month + ' 上咗 ' + last.count + ' 堂') : '未有紀錄');
+    }
+    var makeup = L.makeupBalance(s, state.lessons);
+    if (makeup > 0) bits.push('欠補時 ' + makeup + ' 分鐘');
+    bits.push(next ? ('下一堂 ' + fmtLesson(next)) : '未約下一堂');
+    return { html: bits.join('・'), badge: badge };
+  }
+
+  function renderTeacher() {
+    document.getElementById('mode-badge').textContent = store.mode === 'demo' ? '示範模式' : '老師版';
+    var today = todayStr();
+    var active = state.students.filter(function (s) { return !s.archived; });
+    var archived = state.students.filter(function (s) { return s.archived; });
+    var h = '';
+
+    var todayLessons = state.lessons.filter(function (l) {
+      return l.date === today && L.isUpcoming(l) && studentById(l.studentId) && !studentById(l.studentId).archived;
+    }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    h += '<h2>今日課堂</h2><div class="card">';
+    if (!todayLessons.length) h += '<div class="empty">今日冇堂</div>';
+    todayLessons.forEach(function (l) {
+      h += '<div class="lesson"><div><div class="when">' + esc(studentById(l.studentId).name) +
+        '</div><div class="meta">' + l.start + '–' + l.end + '</div></div>' +
+        '<button class="small" data-complete="' + l.id + '">已上堂</button></div>';
+    });
+    h += '</div>';
+
+    var alerts = active.map(function (s) { return { s: s, sum: studentSummary(s) }; })
+      .filter(function (x) { return x.sum.badge; });
+    if (alerts.length) {
+      h += '<h2>未收學費</h2>';
+      alerts.forEach(function (x) {
+        h += '<div class="card alert-card clickable" data-student="' + x.s.id + '"><div class="row">' +
+          '<span class="name">' + esc(x.s.name) + '</span>' + x.sum.badge + '</div></div>';
+      });
+    }
+
+    h += '<h2>學生</h2>';
+    active.forEach(function (s) {
+      var sum = studentSummary(s);
+      h += '<div class="card clickable" data-student="' + s.id + '"><div class="row">' +
+        '<span class="name">' + esc(s.name) + '</span>' +
+        '<span><span class="badge grey">' + TYPE[s.type] + '</span> ' + sum.badge + '</span></div>' +
+        '<div class="sub">' + sum.html + '</div></div>';
+    });
+    if (!active.length) h += '<div class="card empty">未有學生，㩒下面新增</div>';
+
+    h += '<div class="btnrow"><button id="add-student">＋ 新增學生</button>' +
+      '<button class="secondary" id="open-settings">設定／備份</button></div>';
+
+    if (archived.length) {
+      h += '<h2>已封存</h2>';
+      archived.forEach(function (s) {
+        h += '<div class="card"><div class="row"><span>' + esc(s.name) + '</span>' +
+          '<button class="small secondary" data-restore="' + s.id + '">還原</button></div></div>';
+      });
+    }
+    h += '<div class="footer-note">示範模式：資料只存呢部機，唔好入真學生資料</div>';
+    app.innerHTML = h;
+
+    app.querySelectorAll('[data-student]').forEach(function (el) {
+      el.addEventListener('click', function () { openStudentDetail(el.dataset.student); });
+    });
+    app.querySelectorAll('[data-complete]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var l = state.lessons.filter(function (x) { return x.id === el.dataset.complete; })[0];
+        if (l) { l.status = 'completed'; save(); renderTeacher(); }
+      });
+    });
+    app.querySelectorAll('[data-restore]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        studentById(el.dataset.restore).archived = false; save(); renderTeacher();
+      });
+    });
+    document.getElementById('add-student').addEventListener('click', function () { openStudentForm(null); });
+    document.getElementById('open-settings').addEventListener('click', openSettings);
+  }
+
+  /* ---------- 學生詳情（老師） ---------- */
+  function openStudentDetail(id) {
+    var s = studentById(id), today = todayStr();
+    var sum = studentSummary(s);
+    var h = '<h3>' + esc(s.name) + ' <span class="badge grey">' + TYPE[s.type] + '</span> ' + sum.badge + '</h3>' +
+      '<div class="sub">' + sum.html + '</div>';
+    if (s.feePerLesson) h += '<div class="sub">每堂學費（只老師睇）：$' + esc(s.feePerLesson) + '</div>';
+    if (s.feeRemarks) h += '<div class="sub">學費備註（只老師睇）：' + esc(s.feeRemarks) + '</div>';
+    h += '<div class="btnrow"><button id="add-lesson">＋ 加課堂</button>' +
+      '<button class="secondary" id="copy-link">複製學生連結</button></div>';
+
+    // 收費操作
+    if (s.type === 'term') {
+      var ts = L.termState(s, state.lessons, state.settlements, today);
+      if (ts.feeDue) h += '<div class="btnrow"><button id="pay-term">標記第 ' + ts.duePeriod + ' 期已收</button></div>';
     }
 
     var mine = L.lessonsOf(state.lessons, s.id);
