@@ -7,7 +7,7 @@
         真版資料庫只存 token 嘅 SHA-256 hash（見 supabase/schema.sql）。 */
 (function (root) {
   'use strict';
-  var KEY = 'guitar-attendance-demo-v3';
+  var KEY = 'guitar-attendance-demo-v4';
 
   function fmtLocal(t) {
     return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' +
