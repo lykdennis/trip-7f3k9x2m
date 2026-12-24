@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#14406e"><title>Palcall 滑雪 GPS 地圖</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Palcall GPS">
-<link rel="stylesheet" href="maplibre-gl.css?v=4">
+<link rel="stylesheet" href="maplibre-gl.css?v=5">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#dfeaf2}
@@ -16,11 +16,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFa
 .acc{position:absolute;border:2px solid #1976ff;background:#1976ff22;border-radius:50%;z-index:4;pointer-events:none}
 .arrow{position:absolute;z-index:6;pointer-events:none;font-size:30px;color:#1976ff;text-shadow:0 0 4px #fff;transform-origin:center}
 .mark{position:absolute;z-index:3;transform:translate(-50%,-100%);font-size:24px;pointer-events:none}
-#topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:0;background:#14406ee6;border-radius:999px;padding:4px;box-shadow:0 2px 10px #0005}
-#topbar button{border:0;background:transparent;color:#fff;font-size:17px;font-weight:700;padding:10px 18px;border-radius:999px;min-height:44px}
+#topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));white-space:nowrap;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:0;background:#14406ee6;border-radius:999px;padding:4px;box-shadow:0 2px 10px #0005}
+#topbar button{border:0;background:transparent;color:#fff;font-size:15px;font-weight:700;padding:8px 14px;border-radius:999px;min-height:40px;white-space:nowrap;line-height:1}
 #topbar button.on{background:#ffd54f;color:#14406e}
 #topbar .ver{font-size:12px;background:#ffd54f;color:#14406e;border-radius:6px;padding:1px 6px;margin:0 8px 0 2px;font-weight:800}
-#safety{position:fixed;top:calc(66px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;background:#c62828e6;color:#fff;font-weight:700;font-size:14px;padding:5px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px #0004}
+#safety{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:19;background:#c62828e6;color:#fff;font-weight:700;font-size:13px;padding:4px 12px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px #0004}
 .fab{position:fixed;right:16px;z-index:20;width:64px;height:64px;border-radius:50%;border:0;background:#fff;color:#14406e;font-size:13px;font-weight:800;box-shadow:0 3px 12px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
 .fab .ic{font-size:26px;line-height:1}
 #btnLocate{bottom:calc(96px + env(safe-area-inset-bottom))}
@@ -44,7 +44,7 @@ a{color:#ffd54f}
 .lbl.run{font-size:15px}
 .lbl.lift{font-size:12px;color:#0d47a1}
 .lbl.poi{font-size:14px;color:#4a148c;background:#ffffffcc;border-radius:8px;padding:2px 7px;text-shadow:none}
-.lbl.junc{font-size:20px}
+.lbl.junc{font-size:16px;filter:drop-shadow(0 0 3px #fff)}
 .gpsdot{width:24px;height:24px;border-radius:50%;background:#1976ff;border:4px solid #fff;box-shadow:0 0 0 3px #1976ff88;position:relative}
 .gpscone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:30px solid #1976ff99;transform-origin:50% 100%}
 .maplibregl-ctrl-attrib{font-size:10px}
@@ -52,7 +52,7 @@ a{color:#ffd54f}
 <div id="map"></div>
 <div id="officialWrap">
  <div id="official">
-  <img src="map.webp?v=4" alt="Palcall 官方雪道圖">
+  <img src="map.webp?v=5" alt="Palcall 官方雪道圖">
   <svg class="route" viewBox="0 0 1200 1060" preserveAspectRatio="none">
    <polyline points="600,860 640,800 700,760 790,700 830,600 820,500 780,430" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
    <polyline points="790,430 800,350 770,300" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
@@ -64,7 +64,7 @@ a{color:#ffd54f}
 <div id="topbar">
  <button id="btn3d" class="on">3D 地圖</button>
  <button id="btnOfficial">官方圖</button>
- <span class="ver">v4</span>
+ <span class="ver">v5</span>
 </div>
 <div id="safety">⚠️ 停定喺雪道邊先好睇手機</div>
 <button id="btnOverview" class="fab"><span class="ic">🏔️</span>全貌</button>
@@ -100,8 +100,8 @@ a{color:#ffd54f}
  <p class="small">準確度：GPS 誤差約5–15米，相鄰雪道近時藍點可能跳道；官方圖拉歪地形，藍點係近似。雪道編號按位置推定，有「?」嘅唔肯定。請同時睇現場標誌。</p>
  <p class="small">資料：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，個人參考）；地形 AWS Terrain Tiles；雪道／纜車／道路 © OpenStreetMap contributors（ODbL）；地圖引擎 MapLibre GL JS。</p>
 </div>
-<script src="maplibre-gl.js?v=4"></script>
-<script src="data.js?v=4"></script>
+<script src="maplibre-gl.js?v=5"></script>
+<script src="data.js?v=5"></script>
 <script>
 // ---------- 共用數據 ----------
 const JUNCTIONS=[
@@ -112,14 +112,17 @@ const JUNCTIONS=[
  {lat:36.55670,lng:138.45794,label:'⚠️ B 區分叉：B-3/B-4 紅線'},
 ];
 const POIS=[
- {lat:36.55648,lng:138.46406,label:'🏨 酒店／中心大樓'},
- {lat:36.56289,lng:138.42992,label:'🚡 山頂站・休息所'},
- {lat:36.55716,lng:138.46380,label:'🚡 Gondola 山麓站'},
+ {lat:36.55648,lng:138.46406,label:'🏨 酒店／中心大樓',off:[-58,20]},
+ {lat:36.56289,lng:138.42992,label:'🚡 山頂站・休息所',off:[-64,-16]},
+ {lat:36.55716,lng:138.46380,label:'🚡 Gondola 山麓站',off:[52,-18]},
 ];
-const RUN_LABELS=[['D-2',.5],['D-8?',.5],['D-1',.45],['C連絡',.5],[['C-4',.25],['C-2?',.75]],
- [['D-4',.25],['D-3',.75]],[['D-5',.12],['C-2',.48],['B-6?',.9]],[['D-6',.35],['D-7?',.85]],
- ['C-1?',.5],['B-3',.5],['B-4',.5],['A-3/A-4',.5],['B-1/B-2',.5],[['B-6',.3],['B-5?',.8]],
- ['C-3',.5],[['A-1',.3],['A-2',.8]],[['D-7',.3],['A-2',.85]]];
+const RUN_LABELS=[['D-2',.55,[-16,0]],['D-8?',.15,[20,10],13.9],['D-1',.45,[-18,0]],['C連絡',.5,[-30,4]],
+ [['C-4',.25,[18,-6]],['C-2?',.75,[-20,8],13.9]],
+ [['D-4',.25,[16,0]],['D-3',.75,[16,0]]],[['D-5',.18,[-22,-4]],['C-2',.48,[-20,0]],['B-6?',.9,[-16,10],13.9]],
+ [['D-6',.35,[18,-8]],['D-7?',.85,[18,0],13.9]],
+ ['C-1?',.5,[20,0],13.9],['B-3',.42,[20,6]],['B-4',.58,[-22,-6]],['A-3/A-4',.5,[8,16]],['B-1/B-2',.5,[10,12]],
+ [['B-6',.3,[-24,-14],13.9],['B-5?',.8,[-18,-10],13.9]],
+ ['C-3',.5,[-18,0]],[['A-1',.3,[18,0]],['A-2',.68,[-20,4]]],[['D-7',.3,[18,0]],['A-2',.92,[22,10],13.9]]];
 const LIFT_SHORT=['嬬恋ゴンドラ','第1高速','第2高速ペア','旧第2デュオ?','第3ペア','第4高速(バラギ)','纜車?'];
 const BEGINNER_IDX=[7,11,15,16]; // D-6/D-7?、A-3/A-4、A-1/A-2、D-7/A-2 光暈
 const DIFF={easy:'🟢 初級（綠）',intermediate:'🔴 中級（紅）',advanced:'⚫ 上級（黑）'};
@@ -153,18 +156,18 @@ const map=new maplibregl.Map({
  attributionControl:{compact:true},
  style:{version:8,
   sources:{
-   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=4'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
+   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=5'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
         attribution:'地形: AWS Terrain Tiles'},
-   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=4'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
-   baseimg:{type:'image',url:'basemap.webp?v=4',
+   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=5'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
+   baseimg:{type:'image',url:'basemap.webp?v=5',
      coordinates:[[138.424,36.565],[138.470,36.565],[138.470,36.549],[138.424,36.549]]},
    runs:{type:'geojson',data:lineFC(OSM_RUNS)},
    lifts:{type:'geojson',data:lineFC(OSM_LIFTS)},
    acc:{type:'geojson',data:{type:'FeatureCollection',features:[]}}
   },
   layers:[
-   {id:'bg',type:'background',paint:{'background-color':'#e8f0e4'}},
-   {id:'baseimg',type:'raster',source:'baseimg',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},
+   {id:'bg',type:'background',paint:{'background-color':'#edf2e9'}},
+   {id:'baseimg',type:'raster',source:'baseimg',paint:{'raster-opacity':1,'raster-fade-duration':0}},
    {id:'shade',type:'hillshade',source:'demShade',paint:{'hillshade-exaggeration':0.45,
      'hillshade-shadow-color':'#5a6b7a','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8aa0b4'}},
    {id:'accfill',type:'fill',source:'acc',paint:{'fill-color':'#1976ff','fill-opacity':0.15}},
@@ -191,28 +194,28 @@ map.doubleClickZoom.enable();
 map.dragRotate.enable();
 function overview(){following=false;$('btnLocate').classList.remove('on');
  map.fitBounds([[138.4245,36.5525],[138.4685,36.5645]],
-  {pitch:55,bearing:-90,padding:{top:90,bottom:110,left:24,right:24},duration:900});}
+  {pitch:55,bearing:-90,padding:{top:118,bottom:110,left:24,right:24},duration:900});}
 map.on('load',()=>{overview();addLabels();});
 map.on('dragstart',()=>{if(following){following=false;$('btnLocate').classList.remove('on');}});
 // HTML 標籤（唔使 glyphs，離線都出到中日文）
 const labelEls=[];
-function addLabel(lat,lng,txt,cls,color){const d=document.createElement('div');
+function addLabel(lat,lng,txt,cls,color,off,minZoom){const d=document.createElement('div');
  d.className='lbl '+cls;d.textContent=txt;if(color)d.style.color=color;
- const m=new maplibregl.Marker({element:d,anchor:'center'}).setLngLat([lng,lat]).addTo(map);
- labelEls.push({el:d,cls});return m;}
+ const m=new maplibregl.Marker({element:d,anchor:'center',offset:off||[0,0]}).setLngLat([lng,lat]).addTo(map);
+ labelEls.push({el:d,cls,minZoom:minZoom||0});return m;}
 function addLabels(){
  OSM_RUNS.forEach((r,i)=>{const labs=Array.isArray(RUN_LABELS[i][0])?RUN_LABELS[i]:[RUN_LABELS[i]];
-  for(const [code,f] of labs){const [la,lo]=ptAt(r.pts,f);
-   addLabel(la,lo,code,'run',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':'#b71c1c');}});
+  for(const [code,f,off,mz] of labs){const [la,lo]=ptAt(r.pts,f);
+   addLabel(la,lo,code,'run',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':'#b71c1c',off,mz);}});
  OSM_LIFTS.forEach((l,i)=>{const [la,lo]=ptAt(l.pts,.5);
   addLabel(la,lo,LIFT_SHORT[i]||l.name,'lift');});
- for(const p of POIS)addLabel(p.lat,p.lng,p.label,'poi');
- for(const j of JUNCTIONS)addLabel(j.lat,j.lng,'⚠️','junc');
+ for(const p of POIS)addLabel(p.lat,p.lng,p.label,'poi',null,p.off);
+ JUNCTIONS.forEach((j,i)=>addLabel(j.lat,j.lng,'⚠️','junc',null,i===1?[26,20]:[14,14]));
  scaleLabels();
 }
 function scaleLabels(){const z=map.getZoom();
- for(const {el,cls} of labelEls){
-  if(cls==='lift')el.style.display=z<13.8?'none':'block';
+ for(const {el,cls,minZoom} of labelEls){
+  el.style.display=(z<minZoom||(cls==='lift'&&z<13.8))?'none':'block';
   el.style.fontSize=(cls==='run'?(z<13.8?13:z<15?15:18):cls==='poi'?(z<13.8?12:14):'')+'px';
  }}
 map.on('zoom',scaleLabels);
@@ -366,7 +369,7 @@ if('serviceWorker' in navigator){
   let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(reloaded)return;reloaded=true;location.reload();});
-  navigator.serviceWorker.register('sw.js?v=4',{updateViaCache:'none'}).then(reg=>{
+  navigator.serviceWorker.register('sw.js?v=5',{updateViaCache:'none'}).then(reg=>{
     reg.update().catch(()=>{});
     setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
   }).catch(()=>{});
