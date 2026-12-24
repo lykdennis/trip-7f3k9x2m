@@ -1,96 +1,235 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#14406e"><title>Palcall 滑雪 GPS 地圖</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Palcall GPS">
+<link rel="stylesheet" href="maplibre-gl.css?v=4">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#0e2a47;color:#fff}
-header{padding:calc(10px + env(safe-area-inset-top)) 14px 6px}.ver{font-size:14px;background:#ffd54f;color:#14406e;border-radius:8px;padding:2px 8px;vertical-align:3px}h1{font-size:22px;margin:0}
-.safety{background:#c62828;color:#fff;font-weight:700;font-size:18px;padding:12px 14px;line-height:1.4}
-.bar{display:flex;gap:8px;padding:10px;flex-wrap:wrap}
-button{font-size:18px;font-weight:700;padding:14px 16px;border:0;border-radius:14px;background:#fff;color:#14406e;min-height:56px}
-button.on{background:#ffd54f}button.primary{background:#2e9e4f;color:#fff;flex:1}
-#status{padding:2px 14px 8px;scroll-margin-top:80px;font-size:17px;line-height:1.5}
-#nearest{background:#fff;color:#123;margin:0 10px 10px;border-radius:14px;padding:12px 14px;font-size:19px;line-height:1.5}
-#mapwrap{position:relative;overflow:auto;max-height:78vh;background:#dceefb;-webkit-overflow-scrolling:touch}
-#official{position:relative;width:100%;transform-origin:0 0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#dfeaf2}
+#map{position:fixed;inset:0}
+#officialWrap{position:fixed;inset:0;display:none;background:#dceefb;overflow:hidden;touch-action:none}
+#official{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
 #official img{width:100%;display:block}
-#real{width:100%;height:auto;display:none;background:#eef6ee}
-#attrib{display:none;padding:4px 10px;font-size:12px;background:#0e2a47;color:#cfe3f5}
+.route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dot{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#1976ff;border:4px solid #fff;box-shadow:0 0 0 3px #1976ff88;z-index:5;pointer-events:none}
 .acc{position:absolute;border:2px solid #1976ff;background:#1976ff22;border-radius:50%;z-index:4;pointer-events:none}
 .arrow{position:absolute;z-index:6;pointer-events:none;font-size:30px;color:#1976ff;text-shadow:0 0 4px #fff;transform-origin:center}
 .mark{position:absolute;z-index:3;transform:translate(-50%,-100%);font-size:24px;pointer-events:none}
-.route{position:absolute;inset:0;z-index:2;pointer-events:none}
-section{padding:12px 14px;line-height:1.6;font-size:16px}
-.warn{background:#fff3cd;color:#5d4037;border-radius:12px;padding:12px;margin:10px}
-label.chk{display:inline-block;background:#ffffff22;border-radius:10px;padding:10px 12px;margin:4px;font-size:17px}
-input[type=checkbox]{width:22px;height:22px;vertical-align:-4px}
-a{color:#ffd54f}.small{font-size:14px;opacity:.9}
+#topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:0;background:#14406ee6;border-radius:999px;padding:4px;box-shadow:0 2px 10px #0005}
+#topbar button{border:0;background:transparent;color:#fff;font-size:17px;font-weight:700;padding:10px 18px;border-radius:999px;min-height:44px}
+#topbar button.on{background:#ffd54f;color:#14406e}
+#topbar .ver{font-size:12px;background:#ffd54f;color:#14406e;border-radius:6px;padding:1px 6px;margin:0 8px 0 2px;font-weight:800}
+#safety{position:fixed;top:calc(66px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;background:#c62828e6;color:#fff;font-weight:700;font-size:14px;padding:5px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px #0004}
+.fab{position:fixed;right:16px;z-index:20;width:64px;height:64px;border-radius:50%;border:0;background:#fff;color:#14406e;font-size:13px;font-weight:800;box-shadow:0 3px 12px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.fab .ic{font-size:26px;line-height:1}
+#btnLocate{bottom:calc(96px + env(safe-area-inset-bottom))}
+#btnLocate.on{background:#1976ff;color:#fff}
+#btnOverview{bottom:calc(172px + env(safe-area-inset-bottom))}
+#infobar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;background:#fffffff2;color:#123;border-radius:16px;padding:10px 14px;font-size:17px;line-height:1.45;box-shadow:0 3px 14px #0005}
+#infobar b{font-size:19px}
+#infobar .grip{text-align:center;color:#789;font-size:12px;line-height:1}
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0e2a47;color:#fff;border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));max-height:72vh;overflow:auto;display:none;box-shadow:0 -4px 20px #0007;line-height:1.6;font-size:16px}
+#panel.open{display:block}
+#panel h2{font-size:19px;margin:14px 0 6px}
+#panel button{font-size:17px;font-weight:700;padding:12px 14px;border:0;border-radius:12px;background:#fff;color:#14406e;min-height:52px;margin:4px 4px 4px 0}
+#panel button.on{background:#ffd54f}
+.warn{background:#fff3cd;color:#5d4037;border-radius:12px;padding:12px;margin:10px 0}
+label.chk{display:inline-block;background:#ffffff22;border-radius:10px;padding:9px 11px;margin:4px;font-size:16px}
+input[type=checkbox]{width:21px;height:21px;vertical-align:-4px}
+.small{font-size:14px;opacity:.92}
+a{color:#ffd54f}
+#closePanel{float:right}
+.lbl{font-weight:800;white-space:nowrap;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 6px #fff;pointer-events:none;transform:translate(-50%,-50%)}
+.lbl.run{font-size:15px}
+.lbl.lift{font-size:12px;color:#0d47a1}
+.lbl.poi{font-size:14px;color:#4a148c;background:#ffffffcc;border-radius:8px;padding:2px 7px;text-shadow:none}
+.lbl.junc{font-size:20px}
+.gpsdot{width:24px;height:24px;border-radius:50%;background:#1976ff;border:4px solid #fff;box-shadow:0 0 0 3px #1976ff88;position:relative}
+.gpscone{position:absolute;left:50%;top:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:30px solid #1976ff99;transform-origin:50% 100%}
+.maplibregl-ctrl-attrib{font-size:10px}
 </style></head><body>
-<header><h1>🏔️ Palcall 滑雪 GPS 地圖 <span class="ver">v3</span></h1></header>
-<div class="safety">⚠️ 安全第一：停定喺雪道邊先好睇手機，滑緊嗰陣唔好望螢幕！</div>
-<div class="bar">
-<button id="btnOfficial" class="on">官方雪道圖</button>
-<button id="btnReal">真實地圖</button>
-<button id="btnGps" class="primary">▶ 開始 GPS 定位</button>
-</div>
-<div id="status">未定位。撳「開始 GPS 定位」，容許位置權限。</div>
-<div id="nearest">最近雪道／纜車：—</div>
-<div id="mapwrap">
+<div id="map"></div>
+<div id="officialWrap">
  <div id="official">
-  <img src="map.webp?v=3" alt="Palcall 官方雪道圖">
+  <img src="map.webp?v=4" alt="Palcall 官方雪道圖">
   <svg class="route" viewBox="0 0 1200 1060" preserveAspectRatio="none">
-   <!-- 推薦新手路線（綠線）：酒店前 A-4/A-3 → A-2；D-7 綠線 -->
    <polyline points="600,860 640,800 700,760 790,700 830,600 820,500 780,430" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
    <polyline points="790,430 800,350 770,300" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
   </svg>
   <div id="marks"></div><div id="accO" class="acc" style="display:none"></div>
   <div id="dotO" class="dot" style="display:none"></div><div id="arrO" class="arrow" style="display:none">➤</div>
  </div>
- <svg id="real"></svg>
 </div>
-<div id="attrib">地形底圖：AWS Terrain Tiles 高程（z15 山影＋等高線，離線預載）；道路/水系/雪道 © OpenStreetMap contributors｜方向：上＝西（山頂）、下＝東（酒店）、右＝北，同官方圖一致</div>
-<div class="bar">
-<button id="zoomIn">＋ 放大</button><button id="zoomOut">－ 縮細</button>
-<button id="btnCal">📍 校準位置</button><button id="btnCalReset">清除校準</button>
-<button id="btnVib" class="on">🔔 分叉震動：開</button>
+<div id="topbar">
+ <button id="btn3d" class="on">3D 地圖</button>
+ <button id="btnOfficial">官方圖</button>
+ <span class="ver">v4</span>
 </div>
-<div class="warn"><b>推薦新手路線（建議，唔係保證）：</b>先喺酒店前 A-4／A-3 練習，再搭第1高速リフト滑 A-2（綠線）來回；熟習後先試 D-7 綠線長線。<br>
-<b>⚠️ 山頂注意：</b>D-2 係綠色連絡道，但由山頂滑落山要經 D-4／D-3，嗰啲係<b>紅線（中級，D-3 最大斜度約22°）</b>。Sunrise Gondola 落山都係呢條路，唔肯定自己應付到就搭返 gondola 落山，唔好勉強。<br>
-<b>⚠️ 唔好入：</b>D-1（黑線・上級）、C-1／C-2／C-4、B-3／B-4（紅線），除非你哋已確認應付到。地圖上 ⚠️ 標記係入錯線風險位。<br>
-路線同開放狀態以當日官方告示牌同雪道標誌為準。</div>
-<section><h2>今日開放雪道（自己剔）</h2>
-<p class="small">12月24日時官方只開 D-2、D-3、D-4。到1月12日可能開多啲——當朝睇官方告示，喺度剔返，唔好當呢度係即時資料。</p>
-<div id="openList"></div></section>
-<section><h2>試用／示範模式</h2>
-<p>喺屋企預覽粒藍點會點郁：</p>
-<div class="bar" style="padding:0">
-<button data-demo="36.56289,138.42992">山頂站</button>
-<button data-demo="36.55648,138.46406">酒店</button>
-<button data-demo="36.5585,138.4560">A 區中段</button>
-<button data-demo="36.56038,138.42768">第2纜車頂</button>
+<div id="safety">⚠️ 停定喺雪道邊先好睇手機</div>
+<button id="btnOverview" class="fab"><span class="ic">🏔️</span>全貌</button>
+<button id="btnLocate" class="fab"><span class="ic">◎</span>定位</button>
+<div id="infobar"><div class="grip">▲ 撳開詳情</div><div id="infotext">未定位。撳右下「定位」掣開始 GPS。</div></div>
+<div id="panel">
+ <button id="closePanel">✕ 收埋</button>
+ <div id="status">未定位。</div>
+ <div id="nearest" style="margin-top:6px"></div>
+ <div class="warn"><b>推薦新手路線（建議，唔係保證）：</b>先喺酒店前 A-4／A-3 練習，再搭第1高速リフト滑 A-2（綠線）來回；熟習後先試 D-7 綠線長線。3D 圖上綠色光暈嗰幾條就係。<br>
+ <b>⚠️ 山頂注意：</b>D-2 係綠色連絡道，但由山頂滑落山要經 D-4／D-3，嗰啲係<b>紅線（中級，D-3 最大斜度約22°）</b>。Sunrise Gondola 落山都係呢條路，唔肯定就搭返 gondola 落山。<br>
+ <b>⚠️ 唔好入：</b>D-1（黑線）、C-1／C-2／C-4、B-3／B-4（紅線），除非確認應付到。⚠️ 係入錯線風險位。<br>
+ 以當日官方告示牌同雪道標誌為準。</div>
+ <div>
+  <button id="btnCal">📍 校準位置（官方圖）</button>
+  <button id="btnCalReset">清除校準</button>
+  <button id="btnVib" class="on">🔔 分叉震動：開</button>
+ </div>
+ <h2>今日開放雪道（自己剔）</h2>
+ <p class="small">12月24日時官方只開 D-2、D-3、D-4。到1月12日可能開多啲——當朝睇官方告示，喺度剔返，唔好當呢度係即時資料。</p>
+ <div id="openList"></div>
+ <h2>試用／示範模式</h2>
+ <div>
+  <button data-demo="36.56289,138.42992">山頂站</button>
+  <button data-demo="36.55648,138.46406">酒店</button>
+  <button data-demo="36.5585,138.4560">A 區中段</button>
+  <button data-demo="36.56038,138.42768">第2纜車頂</button>
+ </div>
+ <p class="small">亦可用網址參數 <code>?test=緯度,經度</code>。</p>
+ <h2>點用／離線</h2>
+ <p>出發前用 Wi-Fi 開一次，等佢載完（3D 地形約 4MB）；「加到主畫面」之後冇網絡都開到、定位到。手勢：單指拖動、雙指縮放／旋轉／調角度、雙擊放大。山上凍，手機放貼身袋＋帶尿袋，3D 會食多啲電。</p>
+ <p><b>校準：</b>企定喺肯定知嘅位（酒店門口、纜車站），撳「校準位置」，再喺官方圖上撳實際位置。只存喺你部手機。</p>
+ <p class="small">準確度：GPS 誤差約5–15米，相鄰雪道近時藍點可能跳道；官方圖拉歪地形，藍點係近似。雪道編號按位置推定，有「?」嘅唔肯定。請同時睇現場標誌。</p>
+ <p class="small">資料：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，個人參考）；地形 AWS Terrain Tiles；雪道／纜車／道路 © OpenStreetMap contributors（ODbL）；地圖引擎 MapLibre GL JS。</p>
 </div>
-<p class="small">亦可用網址參數 <code>?test=緯度,經度</code>。</p></section>
-<section><h2>點用／離線</h2>
-<p>出發前用 Wi-Fi 開一次呢頁，等佢載完；再用瀏覽器「加到主畫面」。之後冇網絡都開到、定位到（GPS 唔使網絡）。山上凍，手機放貼身袋＋帶尿袋。</p>
-<p><b>校準：</b>去到一個你肯定知自己喺邊嘅位（例如酒店門口、纜車站），撳「校準位置」，再喺官方圖上撳你實際企緊嗰點，之後粒點會自動修正。校準只存喺你部手機。</p>
-<p class="small">準確度限制：官方雪道圖為易睇而拉歪咗地形，藍點係近似位置；GPS 本身誤差約5–15米，相鄰雪道好近時可能跳去隔籬道。請同時睇「真實地圖」模式同現場標誌確認，唔好只靠藍點。</p>
-<p class="small">資料來源：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，只作個人導航參考）；地形底圖由 AWS Terrain Tiles 高程數據（z15）生成山影＋等高線；道路、水系、雪道／纜車座標 © OpenStreetMap contributors（ODbL）。OSM 雪道本身冇名稱，app 顯示嘅編號係按位置推定，唔保證正確。</p>
-</section>
-<script src="data.js?v=3"></script>
+<script src="maplibre-gl.js?v=4"></script>
+<script src="data.js?v=4"></script>
 <script>
-// ---- 官方圖地理配準控制點：[lat,lng, 圖上x(0-1200), y(0-1060)] ----
-const CP=[
- [36.56289,138.42992,712,148],  // gondola 山頂站
- [36.56038,138.42768,648,158],  // 第2高速ペアリフト頂
- [36.55871,138.44310,612,388],  // 第3ペアリフト頂
- [36.56049,138.45062,718,568],  // 第1高速リフト頂
- [36.55670,138.45794,678,648],  // 第3ペアリフト底
- [36.55716,138.46380,662,858],  // gondola 山麓站
- [36.55648,138.46406,588,882],  // 酒店
+// ---------- 共用數據 ----------
+const JUNCTIONS=[
+ {lat:36.56038,lng:138.42768,label:'⚠️ 第2纜車頂：唔好入 D-1 黑線'},
+ {lat:36.56289,lng:138.42992,label:'⚠️ 山頂：落山經 D-4/D-3 紅線'},
+ {lat:36.55871,lng:138.44310,label:'⚠️ 第3纜車頂附近：C-1/C-2 紅線入口'},
+ {lat:36.56049,lng:138.45062,label:'⚠️ 第1纜車頂：留意 A-1 入口方向'},
+ {lat:36.55670,lng:138.45794,label:'⚠️ B 區分叉：B-3/B-4 紅線'},
 ];
-// 最小二乘 affine: x=a*lat+b*lng+c, y=d*lat+e*lng+f（用相對座標避免數值問題）
+const POIS=[
+ {lat:36.55648,lng:138.46406,label:'🏨 酒店／中心大樓'},
+ {lat:36.56289,lng:138.42992,label:'🚡 山頂站・休息所'},
+ {lat:36.55716,lng:138.46380,label:'🚡 Gondola 山麓站'},
+];
+const RUN_LABELS=[['D-2',.5],['D-8?',.5],['D-1',.45],['C連絡',.5],[['C-4',.25],['C-2?',.75]],
+ [['D-4',.25],['D-3',.75]],[['D-5',.12],['C-2',.48],['B-6?',.9]],[['D-6',.35],['D-7?',.85]],
+ ['C-1?',.5],['B-3',.5],['B-4',.5],['A-3/A-4',.5],['B-1/B-2',.5],[['B-6',.3],['B-5?',.8]],
+ ['C-3',.5],[['A-1',.3],['A-2',.8]],[['D-7',.3],['A-2',.85]]];
+const LIFT_SHORT=['嬬恋ゴンドラ','第1高速','第2高速ペア','旧第2デュオ?','第3ペア','第4高速(バラギ)','纜車?'];
+const BEGINNER_IDX=[7,11,15,16]; // D-6/D-7?、A-3/A-4、A-1/A-2、D-7/A-2 光暈
+const DIFF={easy:'🟢 初級（綠）',intermediate:'🔴 中級（紅）',advanced:'⚫ 上級（黑）'};
+const $=id=>document.getElementById(id);
+let pos=null,heading=null,mode='3d',vibOn=localStorage.getItem('palcall-vib')!=='0',calMode=false,following=false;
+function distM(a,b,c,d){const R=6371000,x=(d-b)*Math.PI/180*Math.cos((a+c)/2*Math.PI/180),y=(c-a)*Math.PI/180;return Math.hypot(x,y)*R;}
+function segDist(lat,lng,p,q){const kx=111320*Math.cos(lat*Math.PI/180),ky=110540;
+ const px=(lng-p[1])*kx,py=(lat-p[0])*ky,qx=(q[1]-p[1])*kx,qy=(q[0]-p[0])*ky;
+ const t=Math.max(0,Math.min(1,(px*qx+py*qy)/(qx*qx+qy*qy||1)));
+ return Math.hypot(px-t*qx,py-t*qy);}
+function nearest(lat,lng){let best=null;
+ for(const r of OSM_RUNS)for(let i=0;i<r.pts.length-1;i++){const d=segDist(lat,lng,r.pts[i],r.pts[i+1]);
+  if(!best||d<best.d)best={d,name:r.name,diff:r.diff};}
+ for(const l of OSM_LIFTS)for(let i=0;i<l.pts.length-1;i++){const d=segDist(lat,lng,l.pts[i],l.pts[i+1]);
+  if(!best||d<best.d)best={d,name:l.name};}
+ return best;}
+function ptAt(pts,f){let total=0;const seg=[];
+ for(let i=0;i<pts.length-1;i++){const d=Math.hypot((pts[i+1][0]-pts[i][0])*111,(pts[i+1][1]-pts[i][1])*90);seg.push(d);total+=d;}
+ let target=total*f;
+ for(let i=0;i<seg.length;i++){if(target<=seg[i]||i===seg.length-1){const t=seg[i]?target/seg[i]:0;
+  return [pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t];}target-=seg[i];}
+ return pts[pts.length-1];}
+// ---------- 3D 地圖 ----------
+const lineFC=items=>({type:'FeatureCollection',features:items.map((it,i)=>({type:'Feature',
+ properties:{diff:it.diff||'',idx:i},
+ geometry:{type:'LineString',coordinates:it.pts.map(p=>[p[1],p[0]])}}))});
+const map=new maplibregl.Map({
+ container:'map',
+ center:[138.446,36.5585],zoom:13.6,pitch:55,bearing:-90,
+ minZoom:12,maxZoom:17.5,maxPitch:70,
+ attributionControl:{compact:true},
+ style:{version:8,
+  sources:{
+   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=4'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
+        attribution:'地形: AWS Terrain Tiles'},
+   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=4'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
+   baseimg:{type:'image',url:'basemap.webp?v=4',
+     coordinates:[[138.424,36.565],[138.470,36.565],[138.470,36.549],[138.424,36.549]]},
+   runs:{type:'geojson',data:lineFC(OSM_RUNS)},
+   lifts:{type:'geojson',data:lineFC(OSM_LIFTS)},
+   acc:{type:'geojson',data:{type:'FeatureCollection',features:[]}}
+  },
+  layers:[
+   {id:'bg',type:'background',paint:{'background-color':'#e8f0e4'}},
+   {id:'baseimg',type:'raster',source:'baseimg',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},
+   {id:'shade',type:'hillshade',source:'demShade',paint:{'hillshade-exaggeration':0.45,
+     'hillshade-shadow-color':'#5a6b7a','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#8aa0b4'}},
+   {id:'accfill',type:'fill',source:'acc',paint:{'fill-color':'#1976ff','fill-opacity':0.15}},
+   {id:'accline',type:'line',source:'acc',paint:{'line-color':'#1976ff','line-width':2,'line-opacity':0.7}},
+   {id:'beginnerGlow',type:'line',source:'runs',
+     filter:['in',['get','idx'],['literal',BEGINNER_IDX]],
+     layout:{'line-cap':'round','line-join':'round'},
+     paint:{'line-color':'#00e676','line-opacity':0.4,
+       'line-width':['interpolate',['linear'],['zoom'],13,14,16,30]}},
+   {id:'runsCase',type:'line',source:'runs',layout:{'line-cap':'round','line-join':'round'},
+     paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],13,7,16,15]}},
+   {id:'runs',type:'line',source:'runs',layout:{'line-cap':'round','line-join':'round'},
+     paint:{'line-color':['match',['get','diff'],'easy','#1b8a3c','advanced','#111111','#d32f2f'],
+       'line-width':['interpolate',['linear'],['zoom'],13,4.5,16,10]}},
+   {id:'lifts',type:'line',source:'lifts',layout:{'line-cap':'round'},
+     paint:{'line-color':'#1565c0','line-width':['interpolate',['linear'],['zoom'],13,2,16,4],
+       'line-dasharray':[2.5,2]}}
+  ],
+  terrain:{source:'dem',exaggeration:1.35}
+ }});
+map.touchZoomRotate.enable();
+map.touchPitch.enable();
+map.doubleClickZoom.enable();
+map.dragRotate.enable();
+function overview(){following=false;$('btnLocate').classList.remove('on');
+ map.fitBounds([[138.4245,36.5525],[138.4685,36.5645]],
+  {pitch:55,bearing:-90,padding:{top:90,bottom:110,left:24,right:24},duration:900});}
+map.on('load',()=>{overview();addLabels();});
+map.on('dragstart',()=>{if(following){following=false;$('btnLocate').classList.remove('on');}});
+// HTML 標籤（唔使 glyphs，離線都出到中日文）
+const labelEls=[];
+function addLabel(lat,lng,txt,cls,color){const d=document.createElement('div');
+ d.className='lbl '+cls;d.textContent=txt;if(color)d.style.color=color;
+ const m=new maplibregl.Marker({element:d,anchor:'center'}).setLngLat([lng,lat]).addTo(map);
+ labelEls.push({el:d,cls});return m;}
+function addLabels(){
+ OSM_RUNS.forEach((r,i)=>{const labs=Array.isArray(RUN_LABELS[i][0])?RUN_LABELS[i]:[RUN_LABELS[i]];
+  for(const [code,f] of labs){const [la,lo]=ptAt(r.pts,f);
+   addLabel(la,lo,code,'run',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':'#b71c1c');}});
+ OSM_LIFTS.forEach((l,i)=>{const [la,lo]=ptAt(l.pts,.5);
+  addLabel(la,lo,LIFT_SHORT[i]||l.name,'lift');});
+ for(const p of POIS)addLabel(p.lat,p.lng,p.label,'poi');
+ for(const j of JUNCTIONS)addLabel(j.lat,j.lng,'⚠️','junc');
+ scaleLabels();
+}
+function scaleLabels(){const z=map.getZoom();
+ for(const {el,cls} of labelEls){
+  if(cls==='lift')el.style.display=z<13.8?'none':'block';
+  el.style.fontSize=(cls==='run'?(z<13.8?13:z<15?15:18):cls==='poi'?(z<13.8?12:14):'')+'px';
+ }}
+map.on('zoom',scaleLabels);
+// GPS 藍點 marker
+const gpsEl=document.createElement('div');gpsEl.className='gpsdot';
+const cone=document.createElement('div');cone.className='gpscone';cone.style.display='none';
+gpsEl.appendChild(cone);
+const gpsMarker=new maplibregl.Marker({element:gpsEl,anchor:'center'});
+let gpsShown=false;
+function accCircle(lat,lng,r){const pts=[];for(let i=0;i<=40;i++){const a=i/40*2*Math.PI;
+ pts.push([lng+r*Math.sin(a)/(111320*Math.cos(lat*Math.PI/180)),lat+r*Math.cos(a)/110540]);}
+ return {type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Polygon',coordinates:[pts]}}]};}
+// ---------- 官方圖配準（沿用 v3） ----------
+const CP=[
+ [36.56289,138.42992,712,148],[36.56038,138.42768,648,158],[36.55871,138.44310,612,388],
+ [36.56049,138.45062,718,568],[36.55670,138.45794,678,648],[36.55716,138.46380,662,858],
+ [36.55648,138.46406,588,882]];
 const LAT0=36.558,LNG0=138.446;
 function solve3(M,v){const A=M.map((r,i)=>[...r,v[i]]);
  for(let i=0;i<3;i++){let p=i;for(let r=i;r<3;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];
@@ -103,118 +242,50 @@ function fit(idx){const M=[[0,0,0],[0,0,0],[0,0,0]],v=[0,0,0];
 const FX=fit(2),FY=fit(3);
 function affine(lat,lng){const u=[(lat-LAT0)*1000,(lng-LNG0)*1000,1];
  return [FX[0]*u[0]+FX[1]*u[1]+FX[2], FY[0]*u[0]+FY[1]*u[1]+FY[2]];}
-// 官方圖拉歪地形：affine 之上加控制點殘差嘅反距離加權修正，喺控制點完全吻合
+let cal=JSON.parse(localStorage.getItem('palcall-cal')||'{"x":0,"y":0}');
 function toOfficial(lat,lng){let [x,y]=affine(lat,lng);let sw=0,dx=0,dy=0;
  for(const p of CP){const d2=Math.pow((lat-p[0])*111,2)+Math.pow((lng-p[1])*90,2);
   const w=1/(d2+0.02),[ax,ay]=affine(p[0],p[1]);sw+=w;dx+=w*(p[2]-ax);dy+=w*(p[3]-ay);}
  return [x+dx/sw+cal.x, y+dy/sw+cal.y];}
-let cal=JSON.parse(localStorage.getItem('palcall-cal')||'{"x":0,"y":0}');
-// ---- 警告分叉位（座標取自 OSM 纜車/雪道節點附近）----
-const JUNCTIONS=[
- {lat:36.56038,lng:138.42768,label:'⚠️ 第2纜車頂：唔好入 D-1 黑線'},
- {lat:36.56289,lng:138.42992,label:'⚠️ 山頂：落山經 D-4/D-3 紅線'},
- {lat:36.55871,lng:138.44310,label:'⚠️ 第3纜車頂附近：C-1/C-2 紅線入口'},
- {lat:36.56049,lng:138.45062,label:'⚠️ 第1纜車頂：留意 A-1 入口方向'},
- {lat:36.55670,lng:138.45794,label:'⚠️ B 區分叉：B-3/B-4 紅線'},
-];
-const POIS=[
- {lat:36.55648,lng:138.46406,label:'🏨 酒店／中心大樓（餐廳・溫泉）'},
- {lat:36.56289,lng:138.42992,label:'🚡 Gondola 山頂站・免費休息所'},
- {lat:36.55716,lng:138.46380,label:'🚡 Gondola 山麓站'},
-];
-// ---- 狀態 ----
-let pos=null,heading=null,mode='official',zoom=1,vibOn=localStorage.getItem('palcall-vib')!=='0',calMode=false;
-const $=id=>document.getElementById(id);
-function distM(a,b,c,d){const R=6371000,x=(d-b)*Math.PI/180*Math.cos((a+c)/2*Math.PI/180),y=(c-a)*Math.PI/180;return Math.hypot(x,y)*R;}
-function segDist(lat,lng,p,q){const kx=111320*Math.cos(lat*Math.PI/180),ky=110540;
- const px=(lng-p[1])*kx,py=(lat-p[0])*ky,qx=(q[1]-p[1])*kx,qy=(q[0]-p[0])*ky;
- const t=Math.max(0,Math.min(1,(px*qx+py*qy)/(qx*qx+qy*qy||1)));
- return Math.hypot(px-t*qx,py-t*qy);}
-function nearest(lat,lng){let best=null;
- for(const r of OSM_RUNS)for(let i=0;i<r.pts.length-1;i++){const d=segDist(lat,lng,r.pts[i],r.pts[i+1]);
-  if(!best||d<best.d)best={d,name:r.name,diff:r.diff,kind:'雪道'};}
- for(const l of OSM_LIFTS)for(let i=0;i<l.pts.length-1;i++){const d=segDist(lat,lng,l.pts[i],l.pts[i+1]);
-  if(!best||d<best.d)best={d,name:l.name,kind:'纜車'};}
- return best;}
-const DIFF={easy:'🟢 初級（綠）',intermediate:'🔴 中級（紅）',advanced:'⚫ 上級（黑）'};
-// ---- 真實地圖 SVG（旋轉90°：西/山頂向 上，北向右，同官方圖方向一致，啱手機直向）----
-const B={la0:36.549,la1:36.565,lo0:138.424,lo1:138.470};
-const MW=560,MH=1152,PAD=44; // 內圖 472 x 1064（z15 底圖比例）
-const real=$('real');real.setAttribute('viewBox',`0 0 ${MW} ${MH}`);real.setAttribute('preserveAspectRatio','xMidYMid meet');
-const merc=lat=>Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));
-const RX=lat=>PAD+(merc(lat)-merc(B.la0))/(merc(B.la1)-merc(B.la0))*(MW-2*PAD);
-const RY=lng=>PAD+(lng-B.lo0)/(B.lo1-B.lo0)*(MH-2*PAD);
-const NS='http://www.w3.org/2000/svg';
-function el(n,attrs){const e=document.createElementNS(NS,n);for(const k in attrs)e.setAttribute(k,attrs[k]);real.appendChild(e);return e;}
-// 離線底圖（OSM z15 拼圖，basemap.webp 係北向上；rotate(90) 後西向上、北向右）
-const bm=el('image',{href:'basemap.webp?v=3',x:0,y:0,width:MH-2*PAD,height:MW-2*PAD,opacity:.92});
-bm.setAttribute('transform',`translate(${MW-PAD} ${PAD}) rotate(90)`);
-// OSM 向量底圖要素（道路/水系/建築/小徑，離線內置）
-if(typeof BASE_FEATURES!=='undefined')for(const f of BASE_FEATURES){
- const pts=f.pts.map(q=>RX(q[0])+','+RY(q[1])).join(' ');
- if(f.k==='building')el('polygon',{points:pts,fill:'#b08968',stroke:'#7a5a3a','stroke-width':1.5,opacity:.9});
- else el('polyline',{points:pts,fill:'none','stroke-linecap':'round',
-  stroke:f.k==='water'?'#4a90d9':f.k==='path'?'#a1887f':'#ffffff',
-  'stroke-width':f.k==='water'?4:f.k==='path'?2:6,opacity:f.k==='road'?.95:.8,
-  ...(f.k==='path'?{'stroke-dasharray':'5 5'}:{})});}
-function line(pts,color,w,dash){const p=el('polyline',{points:pts.map(q=>RX(q[0])+','+RY(q[1])).join(' '),
- fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'});
- if(dash)p.setAttribute('stroke-dasharray',dash);return p;}
-for(const r of OSM_RUNS)line(r.pts,'#ffffff',11);
-for(const r of OSM_RUNS)line(r.pts,r.diff==='easy'?'#1b8a3c':r.diff==='advanced'?'#111':'#d32f2f',7);
-for(const l of OSM_LIFTS)line(l.pts,'#1565c0',3.5,'9 7');
-function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
-function svgText(x,y,txt,size,anchor,color){const t=el('text',{x:clamp(x,6,MW-6),y:clamp(y,16,MH-8),
- 'font-size':size||22,'font-weight':'bold','text-anchor':anchor||'middle',fill:color||'#123',
- stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'});
- t.textContent=txt;return t;}
-function ptAt(pts,f){let total=0;const seg=[];
- for(let i=0;i<pts.length-1;i++){const d=Math.hypot((pts[i+1][0]-pts[i][0])*111,(pts[i+1][1]-pts[i][1])*90);seg.push(d);total+=d;}
- let target=total*f;
- for(let i=0;i<seg.length;i++){if(target<=seg[i]||i===seg.length-1){const t=seg[i]?target/seg[i]:0;
-  return [pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t];}target-=seg[i];}
- return pts[pts.length-1];}
-// 每條 OSM 線嘅 course code 標籤（按官方圖位置推定，長線分段標）
-const RUN_LABELS=[['D-2',.5],['D-8?',.5],['D-1',.45],['C連絡',.5],[['C-4',.25],['C-2?',.75]],
- [['D-4',.25],['D-3',.75]],[['D-5',.12],['C-2',.48],['B-6?',.9]],[['D-6',.35],['D-7?',.85]],
- ['C-1?',.5],['B-3',.5],['B-4',.5],['A-3/A-4',.5],['B-1/B-2',.5],[['B-6',.3],['B-5?',.8]],
- ['C-3',.5],[['A-1',.3],['A-2',.8]],[['D-7',.3],['A-2',.85]]];
-OSM_RUNS.forEach((r,i)=>{const labs=Array.isArray(RUN_LABELS[i][0])?RUN_LABELS[i]:[RUN_LABELS[i]];
- for(const [code,f] of labs){const [la,lo]=ptAt(r.pts,f);
-  svgText(RX(la)+16,RY(lo),code,23,'middle',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':'#b71c1c');}});
-const LIFT_SHORT=['嬬恋ゴンドラ','第1高速','第2高速ペア','旧第2デュオ?','第3ペア','第4高速(バラギ)','纜車?'];
-OSM_LIFTS.forEach((l,i)=>{const [la,lo]=ptAt(l.pts,.5);
- svgText(RX(la)-14,RY(lo),LIFT_SHORT[i]||l.name,19,'middle','#0d47a1');});
-for(const p of POIS){const x=RX(p.lat),y=RY(p.lng);
- svgText(x,y-14,p.label.replace(/^\S+ /,''),20,x>MW-170?'end':x<170?'start':'middle','#4a148c');}
-for(const j of JUNCTIONS)svgText(RX(j.lat),RY(j.lng),'⚠️',26);
-svgText(MW-70,34,'北 →',22,'middle','#123');
-svgText(70,34,'↑ 山頂（西）',20,'middle','#123');
-const realAcc=el('circle',{fill:'#1976ff33',stroke:'#1976ff','stroke-width':2});
-const realDot=el('circle',{r:13,fill:'#1976ff',stroke:'#fff','stroke-width':4});
-const realArr=el('text',{'font-size':36,fill:'#1976ff',stroke:'#fff','stroke-width':4,'paint-order':'stroke','text-anchor':'middle'});
-realArr.textContent='➤';
-// 官方圖標記
 for(const j of [...JUNCTIONS,...POIS]){const [x,y]=toOfficial(j.lat,j.lng);
  const s=document.createElement('div');s.className='mark';s.title=j.label;
  s.textContent=j.label.split(' ')[0];s.style.left=(x/12)+'%';s.style.top=(y/10.6)+'%';$('marks').appendChild(s);}
+// 官方圖雙指縮放/拖動
+let oScale=1,oX=0,oY=0;const pointers=new Map();let pinchD=0;
+const oWrap=$('officialWrap'),oEl=$('official');
+function oApply(){oEl.style.transform=`translate(${oX}px,${oY}px) scale(${oScale})`;}
+oWrap.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,[e.clientX,e.clientY]);});
+oWrap.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
+ const prev=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pointers.size===1){oX+=e.clientX-prev[0];oY+=e.clientY-prev[1];}
+ else if(pointers.size===2){const p=[...pointers.values()];
+  const d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);
+  if(pinchD>0)oScale=Math.max(1,Math.min(5,oScale*d/pinchD));pinchD=d;}
+ oApply();});
+const oEnd=e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinchD=0;};
+oWrap.addEventListener('pointerup',oEnd);oWrap.addEventListener('pointercancel',oEnd);
+// ---------- 渲染 ----------
 let lastVib={};
 function render(){if(!pos)return;const{lat,lng,acc,alt}=pos;
- const [x,y]=toOfficial(lat,lng),off=$('official'),w=off.clientWidth,h=w*1060/1200;
+ // 3D
+ gpsMarker.setLngLat([lng,lat]);if(!gpsShown){gpsMarker.addTo(map);gpsShown=true;}
+ if(map.getSource('acc'))map.getSource('acc').setData(accCircle(lat,lng,Math.max(acc||15,10)));
+ if(heading!=null){cone.style.display='block';
+  cone.style.transform=`translate(-50%,-100%) rotate(${heading-map.getBearing()}deg)`;}
+ else cone.style.display='none';
+ if(following)map.easeTo({center:[lng,lat],duration:600});
+ // 官方圖
+ const [x,y]=toOfficial(lat,lng),w=oEl.clientWidth,h=w*1060/1200;
  const px=x/1200*w,py=y/1060*h;
  for(const id of['dotO','arrO']){$(id).style.display='block';$(id).style.left=px+'px';$(id).style.top=py+'px';}
  $('arrO').style.transform=`translate(-50%,-50%) rotate(${heading==null?0:heading-90}deg)`;
  $('arrO').style.display=heading==null?'none':'block';
- const accPx=Math.max(18,(acc||15)*w/2600);
- const a=$('accO');a.style.display='block';a.style.width=a.style.height=(accPx*2)+'px';
+ const accPx=Math.max(18,(acc||15)*w/2600),a=$('accO');
+ a.style.display='block';a.style.width=a.style.height=(accPx*2)+'px';
  a.style.left=(px-accPx)+'px';a.style.top=(py-accPx)+'px';
- realDot.setAttribute('cx',RX(lat));realDot.setAttribute('cy',RY(lng));
- realAcc.setAttribute('cx',RX(lat));realAcc.setAttribute('cy',RY(lng));
- realAcc.setAttribute('r',Math.max(14,(acc||15)/1000/(B.lo1-B.lo0)* (MH-2*PAD)/90 ));
- realArr.setAttribute('x',RX(lat));realArr.setAttribute('y',RY(lng)-18);
- realArr.setAttribute('transform',`rotate(${heading==null?0:heading} ${RX(lat)} ${RY(lng)-18})`);
- realArr.style.display=heading==null?'none':'block';
- const n=nearest(lat,lng);
+ // 資訊
+ const n=nearest(lat,lng),hotel=POIS[0];
+ $('infotext').innerHTML=`最近 <b>${n.name}</b> 約 ${Math.round(n.d)} 米｜酒店約 ${Math.round(distM(lat,lng,hotel.lat,hotel.lng))} 米｜誤差 ±${acc?Math.round(acc):'?'} 米${pos.demo?'｜示範':''}`;
  $('nearest').innerHTML=`最近：<b>${n.name}</b>${n.diff?'（'+DIFF[n.diff]+'）':''} — 約 ${Math.round(n.d)} 米<br>`+
   POIS.map(p=>`${p.label}：約 ${Math.round(distM(lat,lng,p.lat,p.lng))} 米`).join('<br>');
  $('status').innerHTML=`📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}｜誤差約 ±${acc?Math.round(acc):'?'} 米`+
@@ -222,52 +293,57 @@ function render(){if(!pos)return;const{lat,lng,acc,alt}=pos;
  if(vibOn&&!pos.demo)for(const j of JUNCTIONS){const d=distM(lat,lng,j.lat,j.lng);
   if(d<60&&Date.now()-(lastVib[j.label]||0)>120000){lastVib[j.label]=Date.now();
    if(navigator.vibrate)navigator.vibrate([200,100,200]);
-   $('status').innerHTML+=`<br><b>${j.label}（約 ${Math.round(d)} 米）</b>`;}}
+   $('infotext').innerHTML+=`<br><b>${j.label}（約 ${Math.round(d)} 米）</b>`;}}
 }
+map.on('rotate',()=>{if(pos&&heading!=null)
+ cone.style.transform=`translate(-50%,-100%) rotate(${heading-map.getBearing()}deg)`;});
 function setPos(lat,lng,acc,alt,demo){pos={lat,lng,acc,alt,demo};render();}
+// ---------- 定位掣 ----------
 let watchId=null;
-$('btnGps').onclick=()=>{if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;
-  $('btnGps').textContent='▶ 開始 GPS 定位';return;}
- if(!navigator.geolocation){$('status').textContent='呢部機唔支援定位。';return;}
- $('status').textContent='定位中…（山上可能要等一陣）';
+function startGps(){if(watchId!=null)return true;
+ if(!navigator.geolocation){$('infotext').textContent='呢部機唔支援定位。';return false;}
+ $('infotext').textContent='定位中…（山上可能要等一陣）';
  watchId=navigator.geolocation.watchPosition(p=>{
    if(p.coords.heading!=null&&!isNaN(p.coords.heading))heading=p.coords.heading;
    setPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy,p.coords.altitude,false);},
-  e=>{$('status').textContent='定位失敗：'+e.message+'。檢查位置權限，行去空曠位再試。';},
+  e=>{$('infotext').textContent='定位失敗：'+e.message+'。檢查位置權限，行去空曠位再試。';},
   {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
- $('btnGps').textContent='⏸ 停止定位';
  if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)
   DeviceOrientationEvent.requestPermission().catch(()=>{});
-};
+ return true;}
+$('btnLocate').onclick=()=>{startGps();following=true;$('btnLocate').classList.add('on');
+ if(pos)map.flyTo({center:[pos.lng,pos.lat],zoom:Math.max(map.getZoom(),15.5),pitch:55,duration:1000});};
+$('btnOverview').onclick=overview;
 window.addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){heading=360-e.alpha;render();}});
 window.addEventListener('deviceorientation',e=>{if(e.webkitCompassHeading!=null){heading=e.webkitCompassHeading;render();}});
-// 模式切換
-function setMode(m){mode=m;$('official').style.display=m==='official'?'block':'none';
- real.style.display=m==='real'?'block':'none';$('attrib').style.display=m==='real'?'block':'none';
- $('btnOfficial').classList.toggle('on',m==='official');$('btnReal').classList.toggle('on',m==='real');render();}
-$('btnOfficial').onclick=()=>setMode('official');$('btnReal').onclick=()=>setMode('real');
-// 縮放（官方圖）
-function setZoom(z){zoom=Math.max(1,Math.min(4,z));$('official').style.width=(zoom*100)+'%';
- const cx=pos?RX(pos.lat):MW/2,cy=pos?RY(pos.lng):MH/2,w=MW/zoom,h=MH/zoom;
- real.setAttribute('viewBox',`${clamp(cx-w/2,0,MW-w)} ${clamp(cy-h/2,0,MH-h)} ${w} ${h}`);render();}
-$('zoomIn').onclick=()=>setZoom(zoom*1.4);$('zoomOut').onclick=()=>setZoom(zoom/1.4);
+// ---------- 模式/面板 ----------
+function setMode(m){mode=m;
+ $('map').style.display=m==='3d'?'block':'none';
+ oWrap.style.display=m==='official'?'block':'none';
+ $('btn3d').classList.toggle('on',m==='3d');
+ $('btnOfficial').classList.toggle('on',m==='official');
+ if(m==='3d')map.resize();render();}
+$('btn3d').onclick=()=>setMode('3d');
+$('btnOfficial').onclick=()=>setMode('official');
+$('infobar').onclick=()=>$('panel').classList.add('open');
+$('closePanel').onclick=()=>$('panel').classList.remove('open');
 // 校準
-$('btnCal').onclick=()=>{if(!pos){alert('先開始 GPS 定位，企定喺一個你知嘅位（例如酒店門口），再校準。');return;}
- calMode=true;$('status').innerHTML='<b>校準模式：喺官方圖上撳你而家實際企緊嗰點。</b>';setMode('official');};
-$('official').addEventListener('click',e=>{if(!calMode||!pos)return;
- const r=$('official').getBoundingClientRect();
+$('btnCal').onclick=()=>{if(!pos){alert('先撳「定位」，企定喺一個你知嘅位（例如酒店門口），再校準。');return;}
+ calMode=true;$('panel').classList.remove('open');setMode('official');
+ $('infotext').innerHTML='<b>校準模式：喺官方圖上撳你而家實際企緊嗰點。</b>';};
+oEl.addEventListener('click',e=>{if(!calMode||!pos)return;
+ const r=oEl.getBoundingClientRect();
  const tx=(e.clientX-r.left)/r.width*1200,ty=(e.clientY-r.top)/r.height*1060;
  const [cx,cy]=toOfficial(pos.lat,pos.lng);
  cal={x:cal.x+(tx-cx),y:cal.y+(ty-cy)};
  localStorage.setItem('palcall-cal',JSON.stringify(cal));calMode=false;
- $('status').innerHTML='✅ 校準完成，之後藍點會跟呢個修正。';render();});
-$('btnCalReset').onclick=()=>{cal={x:0,y:0};localStorage.removeItem('palcall-cal');render();
- $('status').innerHTML='已清除校準。';};
-// 震動開關
+ $('infotext').innerHTML='✅ 校準完成。';render();});
+$('btnCalReset').onclick=()=>{cal={x:0,y:0};localStorage.removeItem('palcall-cal');render();};
+// 震動
 function vibLabel(){$('btnVib').textContent='🔔 分叉震動：'+(vibOn?'開':'關');$('btnVib').classList.toggle('on',vibOn);}
 $('btnVib').onclick=()=>{vibOn=!vibOn;localStorage.setItem('palcall-vib',vibOn?'1':'0');vibLabel();
  if(vibOn&&navigator.vibrate)navigator.vibrate(150);};vibLabel();
-// 開放雪道剔選
+// 開放雪道
 const COURSES=['A-1','A-2','A-3','A-4','B-1','B-2','B-3','B-4','B-5','B-6','C-1','C-2','C-3','C-4','C-5','D-1','D-2','D-3','D-4','D-5','D-6','D-7','D-8','D-9'];
 let openSet=new Set(JSON.parse(localStorage.getItem('palcall-open')||'["D-2","D-3","D-4"]'));
 for(const c of COURSES){const l=document.createElement('label');l.className='chk';
@@ -277,16 +353,20 @@ for(const c of COURSES){const l=document.createElement('label');l.className='chk
  l.append(i,' '+c);$('openList').appendChild(l);}
 // 示範
 document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>{
- const [la,lo]=b.dataset.demo.split(',').map(Number);heading=200;setPos(la,lo,12,1900,true);});
+ const [la,lo]=b.dataset.demo.split(',').map(Number);heading=200;
+ $('panel').classList.remove('open');setPos(la,lo,12,1900,true);
+ map.flyTo({center:[lo,la],zoom:15,pitch:55,bearing:-90,duration:1000});});
 const q=new URLSearchParams(location.search).get('test');
-if(q){const [la,lo]=q.split(',').map(Number);if(!isNaN(la)&&!isNaN(lo)){heading=200;setPos(la,lo,12,null,true);}}
-window.addEventListener('resize',render);
+if(q){const [la,lo]=q.split(',').map(Number);
+ if(!isNaN(la)&&!isNaN(lo)){heading=200;
+  map.on('load',()=>{setPos(la,lo,12,null,true);
+   map.flyTo({center:[lo,la],zoom:15,pitch:55,bearing:-90,duration:600});});}}
+// SW 自動更新（沿用 v3）
 if('serviceWorker' in navigator){
   let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(reloaded)return;reloaded=true;location.reload();
-  });
-  navigator.serviceWorker.register('sw.js?v=3',{updateViaCache:'none'}).then(reg=>{
+    if(reloaded)return;reloaded=true;location.reload();});
+  navigator.serviceWorker.register('sw.js?v=4',{updateViaCache:'none'}).then(reg=>{
     reg.update().catch(()=>{});
     setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
   }).catch(()=>{});
