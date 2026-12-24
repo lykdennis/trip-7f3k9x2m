@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#14406e"><title>Palcall 滑雪 GPS 地圖</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Palcall GPS">
-<link rel="stylesheet" href="maplibre-gl.css?v=6">
+<link rel="stylesheet" href="maplibre-gl.css?v=7">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#dfeaf2}
@@ -15,7 +15,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFa
 .dot{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#1976ff;border:4px solid #fff;box-shadow:0 0 0 3px #1976ff88;z-index:5;pointer-events:none}
 .acc{position:absolute;border:2px solid #1976ff;background:#1976ff22;border-radius:50%;z-index:4;pointer-events:none}
 .arrow{position:absolute;z-index:6;pointer-events:none;font-size:30px;color:#1976ff;text-shadow:0 0 4px #fff;transform-origin:center}
-.mark{position:absolute;z-index:3;transform:translate(-50%,-100%);font-size:24px;pointer-events:none}
+.mark{position:absolute;z-index:3;transform:translate(-50%,-100%);font-size:18px;pointer-events:none}
+.mark.juncmark{font-size:12px;opacity:.9;filter:drop-shadow(0 0 2px #fff)}
 #topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));white-space:nowrap;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:0;background:#14406ee6;border-radius:999px;padding:4px;box-shadow:0 2px 10px #0005}
 #topbar button{border:0;background:transparent;color:#fff;font-size:15px;font-weight:700;padding:8px 14px;border-radius:999px;min-height:40px;white-space:nowrap;line-height:1}
 #topbar button.on{background:#ffd54f;color:#14406e}
@@ -52,7 +53,7 @@ a{color:#ffd54f}
 <div id="map"></div>
 <div id="officialWrap">
  <div id="official">
-  <img src="map.webp?v=6" alt="Palcall 官方雪道圖">
+  <img src="map.webp?v=7" alt="Palcall 官方雪道圖">
   <svg class="route" viewBox="0 0 1200 1060" preserveAspectRatio="none">
    <polyline points="600,860 640,800 700,760 790,700 830,600 820,500 780,430" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
    <polyline points="790,430 800,350 770,300" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
@@ -64,7 +65,7 @@ a{color:#ffd54f}
 <div id="topbar">
  <button id="btn3d" class="on">3D 地圖</button>
  <button id="btnOfficial">官方圖</button>
- <span class="ver">v6</span>
+ <span class="ver">v7</span>
 </div>
 <div id="safety">⚠️ 停定喺雪道邊先好睇手機</div>
 <button id="btnOverview" class="fab"><span class="ic">🏔️</span>全貌</button>
@@ -101,8 +102,8 @@ a{color:#ffd54f}
  <p class="small">準確度：GPS 誤差約5–15米，相鄰雪道近時藍點可能跳道；官方圖拉歪地形，藍點係近似。雪道編號同顏色已按官方圖核對；虛線連絡道位置係估計。請同時睇現場標誌。</p>
  <p class="small">資料：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，個人參考）；地形 AWS Terrain Tiles；雪道／纜車／道路 © OpenStreetMap contributors（ODbL）；地圖引擎 MapLibre GL JS。</p>
 </div>
-<script src="maplibre-gl.js?v=6"></script>
-<script src="data.js?v=6"></script>
+<script src="maplibre-gl.js?v=7"></script>
+<script src="data.js?v=7"></script>
 <script>
 // ---------- 共用數據 ----------
 const JUNCTIONS=[
@@ -198,10 +199,10 @@ const map=new maplibregl.Map({
  attributionControl:{compact:true},
  style:{version:8,
   sources:{
-   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=6'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
+   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=7'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
         attribution:'地形: AWS Terrain Tiles'},
-   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=6'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
-   baseimg:{type:'image',url:'basemap.webp?v=6',
+   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=7'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
+   baseimg:{type:'image',url:'basemap.webp?v=7',
      coordinates:[[138.424,36.565],[138.470,36.565],[138.470,36.549],[138.424,36.549]]},
    runs:{type:'geojson',data:lineFC(DISPLAY_RUNS)},
    connectors:{type:'geojson',data:lineFC(CONNECTORS)},
@@ -301,7 +302,7 @@ function toOfficial(lat,lng){let [x,y]=affine(lat,lng);let sw=0,dx=0,dy=0;
   const w=1/(d2+0.02),[ax,ay]=affine(p[0],p[1]);sw+=w;dx+=w*(p[2]-ax);dy+=w*(p[3]-ay);}
  return [x+dx/sw+cal.x, y+dy/sw+cal.y];}
 for(const j of [...JUNCTIONS,...POIS]){const [x,y]=toOfficial(j.lat,j.lng);
- const s=document.createElement('div');s.className='mark';s.title=j.label;
+ const s=document.createElement('div');s.className='mark'+(j.label.startsWith('⚠️')?' juncmark':'');s.title=j.label;
  s.textContent=j.label.split(' ')[0];s.style.left=(x/12)+'%';s.style.top=(y/10.6)+'%';$('marks').appendChild(s);}
 // 官方圖雙指縮放/拖動
 let oScale=1,oX=0,oY=0;const pointers=new Map();let pinchD=0;
@@ -419,7 +420,7 @@ if('serviceWorker' in navigator){
   let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(reloaded)return;reloaded=true;location.reload();});
-  navigator.serviceWorker.register('sw.js?v=6',{updateViaCache:'none'}).then(reg=>{
+  navigator.serviceWorker.register('sw.js?v=7',{updateViaCache:'none'}).then(reg=>{
     reg.update().catch(()=>{});
     setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
   }).catch(()=>{});
