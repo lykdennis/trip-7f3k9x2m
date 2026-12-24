@@ -28,7 +28,7 @@ label.chk{display:inline-block;background:#ffffff22;border-radius:10px;padding:1
 input[type=checkbox]{width:22px;height:22px;vertical-align:-4px}
 a{color:#ffd54f}.small{font-size:14px;opacity:.9}
 </style></head><body>
-<header><h1>🏔️ Palcall 滑雪 GPS 地圖 <span class="ver">v2</span></h1></header>
+<header><h1>🏔️ Palcall 滑雪 GPS 地圖 <span class="ver">v3</span></h1></header>
 <div class="safety">⚠️ 安全第一：停定喺雪道邊先好睇手機，滑緊嗰陣唔好望螢幕！</div>
 <div class="bar">
 <button id="btnOfficial" class="on">官方雪道圖</button>
@@ -39,7 +39,7 @@ a{color:#ffd54f}.small{font-size:14px;opacity:.9}
 <div id="nearest">最近雪道／纜車：—</div>
 <div id="mapwrap">
  <div id="official">
-  <img src="map.webp" alt="Palcall 官方雪道圖">
+  <img src="map.webp?v=3" alt="Palcall 官方雪道圖">
   <svg class="route" viewBox="0 0 1200 1060" preserveAspectRatio="none">
    <!-- 推薦新手路線（綠線）：酒店前 A-4/A-3 → A-2；D-7 綠線 -->
    <polyline points="600,860 640,800 700,760 790,700 830,600 820,500 780,430" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
@@ -78,7 +78,7 @@ a{color:#ffd54f}.small{font-size:14px;opacity:.9}
 <p class="small">準確度限制：官方雪道圖為易睇而拉歪咗地形，藍點係近似位置；GPS 本身誤差約5–15米，相鄰雪道好近時可能跳去隔籬道。請同時睇「真實地圖」模式同現場標誌確認，唔好只靠藍點。</p>
 <p class="small">資料來源：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，只作個人導航參考）；地形底圖由 AWS Terrain Tiles 高程數據（z15）生成山影＋等高線；道路、水系、雪道／纜車座標 © OpenStreetMap contributors（ODbL）。OSM 雪道本身冇名稱，app 顯示嘅編號係按位置推定，唔保證正確。</p>
 </section>
-<script src="data.js"></script>
+<script src="data.js?v=3"></script>
 <script>
 // ---- 官方圖地理配準控制點：[lat,lng, 圖上x(0-1200), y(0-1060)] ----
 const CP=[
@@ -147,7 +147,7 @@ const RY=lng=>PAD+(lng-B.lo0)/(B.lo1-B.lo0)*(MH-2*PAD);
 const NS='http://www.w3.org/2000/svg';
 function el(n,attrs){const e=document.createElementNS(NS,n);for(const k in attrs)e.setAttribute(k,attrs[k]);real.appendChild(e);return e;}
 // 離線底圖（OSM z15 拼圖，basemap.webp 係北向上；rotate(90) 後西向上、北向右）
-const bm=el('image',{href:'basemap.webp',x:0,y:0,width:MH-2*PAD,height:MW-2*PAD,opacity:.92});
+const bm=el('image',{href:'basemap.webp?v=3',x:0,y:0,width:MH-2*PAD,height:MW-2*PAD,opacity:.92});
 bm.setAttribute('transform',`translate(${MW-PAD} ${PAD}) rotate(90)`);
 // OSM 向量底圖要素（道路/水系/建築/小徑，離線內置）
 if(typeof BASE_FEATURES!=='undefined')for(const f of BASE_FEATURES){
@@ -281,5 +281,14 @@ document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>{
 const q=new URLSearchParams(location.search).get('test');
 if(q){const [la,lo]=q.split(',').map(Number);if(!isNaN(la)&&!isNaN(lo)){heading=200;setPos(la,lo,12,null,true);}}
 window.addEventListener('resize',render);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator){
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(reloaded)return;reloaded=true;location.reload();
+  });
+  navigator.serviceWorker.register('sw.js?v=3',{updateViaCache:'none'}).then(reg=>{
+    reg.update().catch(()=>{});
+    setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
+  }).catch(()=>{});
+}
 </script></body></html>
