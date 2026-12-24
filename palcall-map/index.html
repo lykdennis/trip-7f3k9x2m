@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#14406e"><title>Palcall 滑雪 GPS 地圖</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Palcall GPS">
-<link rel="stylesheet" href="maplibre-gl.css?v=5">
+<link rel="stylesheet" href="maplibre-gl.css?v=6">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#dfeaf2}
@@ -52,7 +52,7 @@ a{color:#ffd54f}
 <div id="map"></div>
 <div id="officialWrap">
  <div id="official">
-  <img src="map.webp?v=5" alt="Palcall 官方雪道圖">
+  <img src="map.webp?v=6" alt="Palcall 官方雪道圖">
   <svg class="route" viewBox="0 0 1200 1060" preserveAspectRatio="none">
    <polyline points="600,860 640,800 700,760 790,700 830,600 820,500 780,430" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
    <polyline points="790,430 800,350 770,300" fill="none" stroke="#00c853" stroke-width="14" stroke-linecap="round" opacity=".55"/>
@@ -64,7 +64,7 @@ a{color:#ffd54f}
 <div id="topbar">
  <button id="btn3d" class="on">3D 地圖</button>
  <button id="btnOfficial">官方圖</button>
- <span class="ver">v5</span>
+ <span class="ver">v6</span>
 </div>
 <div id="safety">⚠️ 停定喺雪道邊先好睇手機</div>
 <button id="btnOverview" class="fab"><span class="ic">🏔️</span>全貌</button>
@@ -74,10 +74,11 @@ a{color:#ffd54f}
  <button id="closePanel">✕ 收埋</button>
  <div id="status">未定位。</div>
  <div id="nearest" style="margin-top:6px"></div>
- <div class="warn"><b>推薦新手路線（建議，唔係保證）：</b>先喺酒店前 A-4／A-3 練習，再搭第1高速リフト滑 A-2（綠線）來回；熟習後先試 D-7 綠線長線。3D 圖上綠色光暈嗰幾條就係。<br>
- <b>⚠️ 山頂注意：</b>D-2 係綠色連絡道，但由山頂滑落山要經 D-4／D-3，嗰啲係<b>紅線（中級，D-3 最大斜度約22°）</b>。Sunrise Gondola 落山都係呢條路，唔肯定就搭返 gondola 落山。<br>
- <b>⚠️ 唔好入：</b>D-1（黑線）、C-1／C-2／C-4、B-3／B-4（紅線），除非確認應付到。⚠️ 係入錯線風險位。<br>
- 以當日官方告示牌同雪道標誌為準。</div>
+ <div class="warn"><b>推薦新手路線（建議，唔係保證）：</b>先喺酒店前新手區／A-4／A-3 練習，再搭第1高速リフト滑 A-2（全程綠線）來回，A-1 只滑下半段綠線；熟習後先試 D-7 綠線長線。3D 圖上綠色光暈嗰幾條就係。<br>
+ <b>⚠️ 山頂注意：</b>D-2／D-4 係綠線，但 D-4 之後接 D-3、D-6 都係<b>紅線（中級，D-3 最大斜度約22°）</b>，去到 D-6 底先轉入 D-7 綠線。Sunrise Gondola 落山都係呢條路，唔肯定就搭返 gondola 落山。<br>
+ <b>⚠️ 兩個關鍵分叉：</b>D-6 底揀 D-7（綠）唔好入 C-4（紅）；C-4／D-7 底揀 A-2（綠）唔好入 A-1 紅段。<br>
+ <b>⚠️ 唔好入：</b>D-1（黑線）、C-1／C-2／C-4、B-3／B-4（紅線），除非確認應付到。C-1 下段係 ONI PARK 地形公園，避開。⚠️ 係入錯線風險位。<br>
+ 虛線係官方圖有、實景數據缺嘅連絡道，位置係估計。以當日官方告示牌同雪道標誌為準。</div>
  <div>
   <button id="btnCal">📍 校準位置（官方圖）</button>
   <button id="btnCalReset">清除校準</button>
@@ -97,18 +98,20 @@ a{color:#ffd54f}
  <h2>點用／離線</h2>
  <p>出發前用 Wi-Fi 開一次，等佢載完（3D 地形約 4MB）；「加到主畫面」之後冇網絡都開到、定位到。手勢：單指拖動、雙指縮放／旋轉／調角度、雙擊放大。山上凍，手機放貼身袋＋帶尿袋，3D 會食多啲電。</p>
  <p><b>校準：</b>企定喺肯定知嘅位（酒店門口、纜車站），撳「校準位置」，再喺官方圖上撳實際位置。只存喺你部手機。</p>
- <p class="small">準確度：GPS 誤差約5–15米，相鄰雪道近時藍點可能跳道；官方圖拉歪地形，藍點係近似。雪道編號按位置推定，有「?」嘅唔肯定。請同時睇現場標誌。</p>
+ <p class="small">準確度：GPS 誤差約5–15米，相鄰雪道近時藍點可能跳道；官方圖拉歪地形，藍點係近似。雪道編號同顏色已按官方圖核對；虛線連絡道位置係估計。請同時睇現場標誌。</p>
  <p class="small">資料：官方雪道圖 © Palcall Tsumagoi Resort（<a href="https://palcallresort.com/en/trails-map/">palcallresort.com</a>，個人參考）；地形 AWS Terrain Tiles；雪道／纜車／道路 © OpenStreetMap contributors（ODbL）；地圖引擎 MapLibre GL JS。</p>
 </div>
-<script src="maplibre-gl.js?v=5"></script>
-<script src="data.js?v=5"></script>
+<script src="maplibre-gl.js?v=6"></script>
+<script src="data.js?v=6"></script>
 <script>
 // ---------- 共用數據 ----------
 const JUNCTIONS=[
  {lat:36.56038,lng:138.42768,label:'⚠️ 第2纜車頂：唔好入 D-1 黑線'},
- {lat:36.56289,lng:138.42992,label:'⚠️ 山頂：落山經 D-4/D-3 紅線'},
+ {lat:36.56289,lng:138.42992,label:'⚠️ 山頂：D-4 綠線之後接 D-3 紅線'},
+ {lat:36.56148,lng:138.43673,label:'⚠️ 第2 lift 上車位：揀 D-5 或 D-6（都係紅線）'},
+ {lat:36.56137,lng:138.44356,label:'⚠️ D-6 底：揀 D-7 綠線，唔好入 C-4 紅線'},
+ {lat:36.56049,lng:138.45062,label:'⚠️ C-4/D-7 底：揀 A-2 綠線，唔好入 A-1 紅段'},
  {lat:36.55871,lng:138.44310,label:'⚠️ 第3纜車頂附近：C-1/C-2 紅線入口'},
- {lat:36.56049,lng:138.45062,label:'⚠️ 第1纜車頂：留意 A-1 入口方向'},
  {lat:36.55670,lng:138.45794,label:'⚠️ B 區分叉：B-3/B-4 紅線'},
 ];
 const POIS=[
@@ -116,15 +119,54 @@ const POIS=[
  {lat:36.56289,lng:138.42992,label:'🚡 山頂站・休息所',off:[-64,-16]},
  {lat:36.55716,lng:138.46380,label:'🚡 Gondola 山麓站',off:[52,-18]},
 ];
-const RUN_LABELS=[['D-2',.55,[-16,0]],['D-8?',.15,[20,10],13.9],['D-1',.45,[-18,0]],['C連絡',.5,[-30,4]],
- [['C-4',.25,[18,-6]],['C-2?',.75,[-20,8],13.9]],
- [['D-4',.25,[16,0]],['D-3',.75,[16,0]]],[['D-5',.18,[-22,-4]],['C-2',.48,[-20,0]],['B-6?',.9,[-16,10],13.9]],
- [['D-6',.35,[18,-8]],['D-7?',.85,[18,0],13.9]],
- ['C-1?',.5,[20,0],13.9],['B-3',.42,[20,6]],['B-4',.58,[-22,-6]],['A-3/A-4',.5,[8,16]],['B-1/B-2',.5,[10,12]],
- [['B-6',.3,[-24,-14],13.9],['B-5?',.8,[-18,-10],13.9]],
- ['C-3',.5,[-18,0]],[['A-1',.3,[18,0]],['A-2',.68,[-20,4]]],[['D-7',.3,[18,0]],['A-2',.92,[22,10],13.9]]];
-const LIFT_SHORT=['嬬恋ゴンドラ','第1高速','第2高速ペア','旧第2デュオ?','第3ペア','第4高速(バラギ)','纜車?'];
-const BEGINNER_IDX=[7,11,15,16]; // D-6/D-7?、A-3/A-4、A-1/A-2、D-7/A-2 光暈
+// v6：按 Dennis 手繪圖 + 官方圖核對後嘅分段（OSM 原始線有舊線同缺段，喺度切分/隱藏）
+const seg=(run,a,b,name,diff,label,frac,off,mz)=>({name,diff,label,frac,off,mz,pts:OSM_RUNS[run].pts.slice(a,b+1)});
+const DISPLAY_RUNS=[
+ seg(0,0,8,'D-2','easy','D-2',.55,[-16,-8]),
+ seg(1,0,4,'連絡道（D-8 下）','connector','連絡道',.5,[0,16],13.9),
+ seg(2,0,20,'D-1','advanced','D-1',.45,[-18,0]),
+ seg(3,0,4,'連絡道（第3 lift 頂）','connector',null),
+ seg(4,0,20,'C-2','intermediate','C-2',.55,[-20,0]),
+ seg(5,0,5,'D-4','easy','D-4',.45,[18,-4]),
+ seg(6,0,4,'D-8','easy','D-8',.5,[-20,-6]),
+ seg(6,4,7,'D-5','intermediate','D-5',.5,[-18,0]),
+ seg(6,7,14,'D-9','easy','D-9',.5,[-16,-10]),
+ seg(6,14,31,'C-1','intermediate','C-1',.35,[-20,0]),
+ seg(7,0,9,'D-3','intermediate','D-3',.62,[18,0]),
+ seg(7,9,13,'D-6','intermediate','D-6',.5,[18,0]),
+ seg(8,0,10,'C-4','intermediate','C-4',.62,[18,0]),
+ seg(9,0,7,'B-4','intermediate','B-4',.55,[16,8]),
+ seg(10,0,11,'B-3','intermediate','B-3',.5,[-20,-4]),
+ seg(11,0,4,'A-4','easy','A-4',.5,[-16,10]),
+ seg(13,0,6,'B-6','easy','B-6',.5,[-18,-8],13.9),
+ seg(13,6,14,'新手區／繩索拖牽','beginner','新手區',.5,[-24,12],13.9),
+ seg(14,0,4,'C-5','easy','C-5',.5,[0,-16]),
+ seg(14,4,10,'C-3','easy','C-3',.5,[-18,0]),
+ seg(15,0,7,'A-1（上段）','intermediate','A-1',.5,[18,0]),
+ seg(15,7,14,'A-1（下段）','easy','A-1',.55,[18,0]),
+ seg(16,0,17,'D-7','easy','D-7',.45,[18,0]),
+ seg(16,17,33,'A-2','easy','A-2',.55,[18,0]),
+];
+// 官方圖有、OSM 缺嘅連絡道：虛線估計位置
+const CONNECTORS=[
+ {name:'連絡道（D-6 底↔C-4 頂，估計）',diff:'connector',label:'連絡道?',frac:.5,off:[0,14],mz:13.9,
+  pts:[[36.56137,138.44356],[36.56080,138.44400],[36.55991,138.44495]]},
+ {name:'連絡道（C-4/D-7 底↔A-1/A-2，估計）',diff:'connector',label:'連絡道?',frac:.5,off:[14,-12],mz:13.9,
+  pts:[[36.56154,138.45091],[36.56100,138.45080],[36.56049,138.45062]]},
+ {name:'連絡道（C-2 中段→C-3，估計）',diff:'connector',label:'連絡道?',frac:.5,off:[-10,14],mz:13.9,
+  pts:[[36.55763,138.45177],[36.55790,138.45250],[36.55829,138.45307]]},
+ {name:'A-3（估計位置）',diff:'easy',label:'A-3?',frac:.5,off:[-18,8],
+  pts:[[36.55861,138.46023],[36.55740,138.45990],[36.55612,138.45974]]},
+ {name:'連絡道（休息所→D-4，估計）',diff:'easy',label:null,
+  pts:[[36.56289,138.42992],[36.56250,138.42970],[36.56207,138.42985]]},
+];
+const EXTRA_LABELS=[
+ {lat:36.55628,lng:138.45622,txt:'ONI PARK',color:'#6a8f00',off:[-30,0],mz:13.9},
+ {lat:36.56132,lng:138.44135,txt:'Slalom',color:'#b71c1c',off:[26,10],mz:13.9},
+];
+const DISPLAY_LIFTS=[0,1,2,4].map(i=>OSM_LIFTS[i]); // 官方只有 gondola + 第1/2/3 lift，舊線隱藏
+const LIFT_SHORT=['嬬恋ゴンドラ','第1高速','第2高速ペア','第3ペア'];
+const BEGINNER_IDX=[15,16,18,19,21,22,23]; // A-4、B-6、C-5、C-3、A-1綠段、D-7、A-2 光暈
 const DIFF={easy:'🟢 初級（綠）',intermediate:'🔴 中級（紅）',advanced:'⚫ 上級（黑）'};
 const $=id=>document.getElementById(id);
 let pos=null,heading=null,mode='3d',vibOn=localStorage.getItem('palcall-vib')!=='0',calMode=false,following=false;
@@ -134,9 +176,9 @@ function segDist(lat,lng,p,q){const kx=111320*Math.cos(lat*Math.PI/180),ky=11054
  const t=Math.max(0,Math.min(1,(px*qx+py*qy)/(qx*qx+qy*qy||1)));
  return Math.hypot(px-t*qx,py-t*qy);}
 function nearest(lat,lng){let best=null;
- for(const r of OSM_RUNS)for(let i=0;i<r.pts.length-1;i++){const d=segDist(lat,lng,r.pts[i],r.pts[i+1]);
+ for(const r of [...DISPLAY_RUNS,...CONNECTORS])for(let i=0;i<r.pts.length-1;i++){const d=segDist(lat,lng,r.pts[i],r.pts[i+1]);
   if(!best||d<best.d)best={d,name:r.name,diff:r.diff};}
- for(const l of OSM_LIFTS)for(let i=0;i<l.pts.length-1;i++){const d=segDist(lat,lng,l.pts[i],l.pts[i+1]);
+ for(const l of DISPLAY_LIFTS)for(let i=0;i<l.pts.length-1;i++){const d=segDist(lat,lng,l.pts[i],l.pts[i+1]);
   if(!best||d<best.d)best={d,name:l.name};}
  return best;}
 function ptAt(pts,f){let total=0;const seg=[];
@@ -156,13 +198,14 @@ const map=new maplibregl.Map({
  attributionControl:{compact:true},
  style:{version:8,
   sources:{
-   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=5'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
+   dem:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=6'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256,
         attribution:'地形: AWS Terrain Tiles'},
-   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=5'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
-   baseimg:{type:'image',url:'basemap.webp?v=5',
+   demShade:{type:'raster-dem',tiles:['terrain/{z}/{x}/{y}.png?v=6'],minzoom:11,maxzoom:15,encoding:'terrarium',tileSize:256},
+   baseimg:{type:'image',url:'basemap.webp?v=6',
      coordinates:[[138.424,36.565],[138.470,36.565],[138.470,36.549],[138.424,36.549]]},
-   runs:{type:'geojson',data:lineFC(OSM_RUNS)},
-   lifts:{type:'geojson',data:lineFC(OSM_LIFTS)},
+   runs:{type:'geojson',data:lineFC(DISPLAY_RUNS)},
+   connectors:{type:'geojson',data:lineFC(CONNECTORS)},
+   lifts:{type:'geojson',data:lineFC(DISPLAY_LIFTS)},
    acc:{type:'geojson',data:{type:'FeatureCollection',features:[]}}
   },
   layers:[
@@ -180,7 +223,13 @@ const map=new maplibregl.Map({
    {id:'runsCase',type:'line',source:'runs',layout:{'line-cap':'round','line-join':'round'},
      paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],13,7,16,15]}},
    {id:'runs',type:'line',source:'runs',layout:{'line-cap':'round','line-join':'round'},
-     paint:{'line-color':['match',['get','diff'],'easy','#1b8a3c','advanced','#111111','#d32f2f'],
+     paint:{'line-color':['match',['get','diff'],'easy','#1b8a3c','advanced','#111111','beginner','#1565c0','connector','#78909c','#d32f2f'],
+       'line-width':['interpolate',['linear'],['zoom'],13,4.5,16,10]}},
+   {id:'connCase',type:'line',source:'connectors',layout:{'line-cap':'round','line-join':'round'},
+     paint:{'line-color':'#ffffff','line-opacity':0.85,'line-dasharray':[2,1.6],
+       'line-width':['interpolate',['linear'],['zoom'],13,7,16,15]}},
+   {id:'connectors',type:'line',source:'connectors',layout:{'line-cap':'round','line-join':'round'},
+     paint:{'line-color':['match',['get','diff'],'easy','#1b8a3c','#78909c'],'line-dasharray':[2,1.6],
        'line-width':['interpolate',['linear'],['zoom'],13,4.5,16,10]}},
    {id:'lifts',type:'line',source:'lifts',layout:{'line-cap':'round'},
      paint:{'line-color':'#1565c0','line-width':['interpolate',['linear'],['zoom'],13,2,16,4],
@@ -204,10 +253,11 @@ function addLabel(lat,lng,txt,cls,color,off,minZoom){const d=document.createElem
  const m=new maplibregl.Marker({element:d,anchor:'center',offset:off||[0,0]}).setLngLat([lng,lat]).addTo(map);
  labelEls.push({el:d,cls,minZoom:minZoom||0});return m;}
 function addLabels(){
- OSM_RUNS.forEach((r,i)=>{const labs=Array.isArray(RUN_LABELS[i][0])?RUN_LABELS[i]:[RUN_LABELS[i]];
-  for(const [code,f,off,mz] of labs){const [la,lo]=ptAt(r.pts,f);
-   addLabel(la,lo,code,'run',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':'#b71c1c',off,mz);}});
- OSM_LIFTS.forEach((l,i)=>{const [la,lo]=ptAt(l.pts,.5);
+ for(const r of [...DISPLAY_RUNS,...CONNECTORS]){if(!r.label)continue;
+  const [la,lo]=ptAt(r.pts,r.frac||.5);
+  addLabel(la,lo,r.label,'run',r.diff==='easy'?'#0d6e2a':r.diff==='advanced'?'#000':r.diff==='beginner'?'#0d47a1':r.diff==='connector'?'#546e7a':'#b71c1c',r.off,r.mz);}
+ for(const e of EXTRA_LABELS)addLabel(e.lat,e.lng,e.txt,'run',e.color,e.off,e.mz);
+ DISPLAY_LIFTS.forEach((l,i)=>{const [la,lo]=ptAt(l.pts,.5);
   addLabel(la,lo,LIFT_SHORT[i]||l.name,'lift');});
  for(const p of POIS)addLabel(p.lat,p.lng,p.label,'poi',null,p.off);
  JUNCTIONS.forEach((j,i)=>addLabel(j.lat,j.lng,'⚠️','junc',null,i===1?[26,20]:[14,14]));
@@ -347,7 +397,7 @@ function vibLabel(){$('btnVib').textContent='🔔 分叉震動：'+(vibOn?'開':
 $('btnVib').onclick=()=>{vibOn=!vibOn;localStorage.setItem('palcall-vib',vibOn?'1':'0');vibLabel();
  if(vibOn&&navigator.vibrate)navigator.vibrate(150);};vibLabel();
 // 開放雪道
-const COURSES=['A-1','A-2','A-3','A-4','B-1','B-2','B-3','B-4','B-5','B-6','C-1','C-2','C-3','C-4','C-5','D-1','D-2','D-3','D-4','D-5','D-6','D-7','D-8','D-9'];
+const COURSES=['A-1','A-2','A-3','A-4','B-3','B-4','B-6','C-1','C-2','C-3','C-4','C-5','D-1','D-2','D-3','D-4','D-5','D-6','D-7','D-8','D-9'];
 let openSet=new Set(JSON.parse(localStorage.getItem('palcall-open')||'["D-2","D-3","D-4"]'));
 for(const c of COURSES){const l=document.createElement('label');l.className='chk';
  const i=document.createElement('input');i.type='checkbox';i.checked=openSet.has(c);
@@ -369,7 +419,7 @@ if('serviceWorker' in navigator){
   let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(reloaded)return;reloaded=true;location.reload();});
-  navigator.serviceWorker.register('sw.js?v=5',{updateViaCache:'none'}).then(reg=>{
+  navigator.serviceWorker.register('sw.js?v=6',{updateViaCache:'none'}).then(reg=>{
     reg.update().catch(()=>{});
     setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
   }).catch(()=>{});
