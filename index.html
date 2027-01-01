@@ -188,14 +188,56 @@ h2{font-family:"Noto Serif TC",serif;font-size:1.4rem;margin:0 0 4px}
   color:var(--ink);font-size:.82rem;font-weight:800;white-space:nowrap;
   font-variant-numeric:tabular-nums}
 .wx-tag[hidden]{display:none}
-a.wx-tag{text-decoration:none;cursor:pointer;min-height:32px}
-a.wx-tag:hover{border-color:var(--teal);color:var(--teal)}
-a.wx-tag:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.wx-tag .wx-ext{color:var(--teal);font-weight:900}
+button.wx-tag{cursor:pointer;min-height:32px}
+button.wx-tag:hover{border-color:var(--teal);color:var(--teal)}
+button.wx-tag:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wx-tag .wx-more{color:var(--teal);font-weight:900;font-size:.78rem}
 .wx-tag svg{flex:none;width:16px;height:16px;color:var(--teal)}
 .wx-tag .wx-place{color:var(--muted);font-weight:700}
 .wx-updated{color:var(--muted);font-size:.82rem;font-weight:700;margin:-6px 2px 12px}
 .wx-updated[hidden]{display:none}
+
+/* 詳細天氣彈出層：㩒標籤喺頁內睇該地點該日逐小時預報，唔外連 */
+.wx-overlay{position:fixed;inset:0;z-index:105;display:flex;align-items:flex-end;
+  justify-content:center;background:rgba(10,14,28,.55)}
+.wx-overlay[hidden]{display:none}
+.wx-sheet{display:flex;flex-direction:column;width:100%;max-width:640px;
+  max-height:92dvh;background:var(--surface);color:var(--ink);
+  border-radius:20px 20px 0 0;box-shadow:var(--shadow)}
+@media(min-width:700px){
+  .wx-overlay{align-items:center;padding:24px}
+  .wx-sheet{border-radius:20px;max-height:calc(100dvh - 48px)}
+}
+.wx-head{display:flex;align-items:flex-start;gap:10px;padding:16px 16px 10px;
+  padding-top:max(16px,env(safe-area-inset-top,0px))}
+.wx-head-text{flex:1;min-width:0}
+.wx-title{font-size:1.15rem;font-weight:900}
+.wx-sub{color:var(--muted);font-size:.88rem;font-weight:700;margin-top:2px}
+.wx-close{flex:none;min-height:44px;padding:8px 16px;border-radius:12px;
+  border:1.5px solid var(--line);background:transparent;font-weight:800}
+.wx-close:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wx-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 12px 8px}
+.wx-cols,.wx-row{display:grid;align-items:center;gap:4px;
+  grid-template-columns:3.1em minmax(0,1fr) 2.6em 2.6em 3em 2.9em 2.9em;
+  font-variant-numeric:tabular-nums}
+.wx-cols{position:sticky;top:0;background:var(--surface);z-index:1;
+  padding:6px 6px 8px;border-bottom:1.5px solid var(--line);
+  color:var(--muted);font-size:.74rem;font-weight:900;line-height:1.3}
+.wx-cols span:not(:first-child):not(:nth-child(2)){text-align:right}
+.wx-row{padding:7px 6px;border-bottom:1px solid var(--line);font-size:.9rem}
+.wx-row:last-child{border-bottom:none}
+.wx-row .wx-hour{font-weight:900;color:var(--indigo)}
+.wx-row .wx-cond{display:flex;align-items:center;gap:5px;min-width:0;font-weight:700}
+.wx-row .wx-cond svg{flex:none;width:17px;height:17px;color:var(--teal)}
+.wx-row .wx-cond span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-row .wx-num{text-align:right;font-weight:700}
+.wx-row .wx-num.dim{color:var(--muted);font-weight:400}
+.wx-row.hl{background:color-mix(in srgb,var(--teal) 13%,transparent);
+  border-radius:10px;border-bottom-color:transparent;font-weight:900}
+.wx-empty{color:var(--muted);font-weight:700;padding:18px 6px}
+.wx-foot{padding:10px 16px;color:var(--muted);font-size:.8rem;font-weight:700;
+  border-top:1px solid var(--line);
+  padding-bottom:max(14px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 .t-mode{font-weight:800;color:var(--indigo2);font-size:.94rem;margin:3px 0 0}
 .t-meta{color:var(--muted);font-size:.9rem;margin:3px 0 0}
 .t-meta a{font-weight:700;text-decoration:none}
@@ -840,6 +882,22 @@ label.check input{width:22px;height:22px;accent-color:var(--teal);flex:none}
     <button type="button" id="previewPrev">上一頁</button>
     <span class="pg" id="previewPageLabel"></span>
     <button type="button" id="previewNext">下一頁</button>
+  </div>
+</div>
+
+<!-- 詳細天氣彈出層：㩒天氣標籤開啟，逐小時預報，返回鍵／關閉掣／㩒背景關閉 -->
+<div class="wx-overlay" id="wxOverlay" role="dialog" aria-modal="true"
+     aria-labelledby="wxTitle" hidden>
+  <div class="wx-sheet">
+    <div class="wx-head">
+      <div class="wx-head-text">
+        <div class="wx-title" id="wxTitle"></div>
+        <div class="wx-sub" id="wxSub"></div>
+      </div>
+      <button type="button" class="wx-close" id="wxClose">關閉 ✕</button>
+    </div>
+    <div class="wx-body" id="wxBody"></div>
+    <div class="wx-foot" id="wxFoot"></div>
   </div>
 </div>
 
@@ -1659,7 +1717,9 @@ function hotelAddressHtml(it){
 }
 /* ---------- 天氣預報（Open-Meteo，分享版自己上網攞，唔經主 app 同步） ----------
    每個有地點嘅行程項旁加細標籤：地點＋圖示＋當時溫度＋降雨／降雪機率；
-   標籤係連結，㩒落去新分頁開 Open-Meteo 詳細預報頁（該地點座標＋日期）。
+   㩒標籤喺頁內彈出詳細天氣（該地點該日逐小時溫度、體感、降水機率、
+   降雪、風速），唔外連去 Open-Meteo 網站（嗰邊係 API 文件頁，
+   睇唔到預報）。彈出層跟返 layer 系統，手機返回鍵關得。
    地點判定：有 location 用 location；交通冇 location 就用目的地（to）
    同到達時間（例如新幹線去到輕井澤顯示輕井澤天氣）；航班 location
    係成田，去程用抵達時間、回港用出發時間；退房卡用酒店地點同退房時間。
@@ -1680,13 +1740,26 @@ var WX_PLACES={
   matsumoto:{label:"松本",lat:36.233,lon:137.967,match:["松本","Matsumoto"]},
   nagano:{label:"長野",lat:36.651,lon:138.183,match:["長野","Nagano"]}
 };
-var WX_CACHE_KEY="jp2027-share-weather-v1";
-var wxData=null;      /* {fetchedAt, places:{key:{t:[],temp:[],prob:[],code:[]}}} */
+var WX_CACHE_KEY="jp2027-share-weather-v2";
+var wxData=null;      /* {fetchedAt, places:{key:{t,temp,prob,code,feels,snow,wind}}} */
 var wxOffline=false;  /* 今次更新失敗、顯示緊 cache */
 try{
   var wxCached=JSON.parse(window.localStorage.getItem(WX_CACHE_KEY)||"null");
   if(wxCached&&wxCached.places)wxData=wxCached;
+  else{
+    /* 舊版 cache 冇體感／降雪／風速：離線時照用嚟顯示標籤，
+       詳細彈出層嗰幾欄顯示「—」，上到網就更新做新版 */
+    var wxOld=JSON.parse(window.localStorage
+      .getItem("jp2027-share-weather-v1")||"null");
+    if(wxOld&&wxOld.places)wxData=wxOld;
+  }
 }catch(e){}
+function wxHasDetail(){
+  if(!wxData||!wxData.places)return false;
+  var keys=Object.keys(wxData.places);
+  return keys.length>0&&keys.every(function(k){
+    return Array.isArray(wxData.places[k].feels);});
+}
 function wxPlaceKey(text){
   if(!text)return "";
   var s=String(text),keys=Object.keys(WX_PLACES);
@@ -1766,36 +1839,26 @@ function wxTagInner(key,stamp){
   var title=WX_PLACES[key].label+" "+day.label+" "+stamp.slice(11,16)+
     " 預報："+(WX_DESC[code]||"")+" "+Math.round(w.temp)+"°C"+
     (w.prob==null?"":"，"+probLabel+"機率 "+Math.round(w.prob)+"%");
-  return {title:title+"（㩒入睇 Open-Meteo 詳細預報）",
+  return {title:title+"（㩒入睇逐小時詳細天氣）",
     html:'<span class="wx-place">'+esc(WX_PLACES[key].label)+
     "</span>"+wxIconSvg(code)+"<span>"+Math.round(w.temp)+"°C"+
     (w.prob==null?"":" · "+probLabel+" "+Math.round(w.prob)+"%")+
-    '</span><span class="wx-ext" aria-hidden="true">↗</span>'};
-}
-/* 詳細預報頁：Open-Meteo 官方頁，帶該地點座標同該日日期，
-   逐小時溫度／降水機率／降雪／風速圖表（16 日範圍包埋嗰日） */
-function wxDetailUrl(key,stamp){
-  var p=WX_PLACES[key],date=stamp.slice(0,10);
-  return "https://open-meteo.com/en/docs#latitude="+p.lat+
-    "&longitude="+p.lon+
-    "&hourly=temperature_2m,precipitation_probability,weather_code,snowfall,wind_speed_10m"+
-    "&timezone=Asia%2FTokyo&forecast_days=16"+
-    "&start_date="+date+"&end_date="+addDaysStr(date,1);
+    '</span><span class="wx-more" aria-hidden="true">詳細</span>'};
 }
 /* 標籤 placeholder：有 cache 即時填，冇就隱藏，等上網攞到先填入，
-   唔使重新渲染成個行程（唔會摺返已展開嘅地址、唔跳版面位置） */
+   唔使重新渲染成個行程（唔會摺返已展開嘅地址、唔跳版面位置）。
+   㩒標籤開頁內詳細天氣彈出層，唔外連。 */
 function weatherTagHtml(it,variant){
   var pt=wxPointFor(it,variant);
   if(!pt)return "";
   var filled=wxTagInner(pt.key,pt.stamp);
   var day=fmtDay(pt.stamp.slice(0,10));
-  return '<a class="wx-tag" data-wx="'+pt.key+"|"+pt.stamp+'"'+
-    ' href="'+esc(wxDetailUrl(pt.key,pt.stamp))+'"'+
-    ' target="_blank" rel="noopener"'+
+  return '<button type="button" class="wx-tag" data-wx="'+pt.key+"|"+pt.stamp+'"'+
+    ' aria-haspopup="dialog"'+
     ' aria-label="'+esc(WX_PLACES[pt.key].label+" "+day.label+
-      " 詳細天氣預報（Open-Meteo，新分頁開啟）")+'"'+
+      " 詳細天氣預報")+'"'+
     (filled?' title="'+esc(filled.title)+'"':" hidden")+">"+
-    (filled?filled.html:"")+"</a>";
+    (filled?filled.html:"")+"</button>";
 }
 function wxFillTags(){
   document.querySelectorAll("[data-wx]").forEach(function(el){
@@ -1834,7 +1897,8 @@ function fetchWeather(){
   var url="https://api.open-meteo.com/v1/forecast?latitude="+
     keys.map(function(k){return WX_PLACES[k].lat;}).join(",")+
     "&longitude="+keys.map(function(k){return WX_PLACES[k].lon;}).join(",")+
-    "&hourly=temperature_2m,precipitation_probability,weather_code"+
+    "&hourly=temperature_2m,apparent_temperature,precipitation_probability,"+
+    "weather_code,snowfall,wind_speed_10m"+
     "&timezone=Asia%2FTokyo&forecast_days=16";
   var ctrl=window.AbortController?new AbortController():null;
   var timer=ctrl?setTimeout(function(){ctrl.abort();},12000):null;
@@ -1852,7 +1916,7 @@ function fetchWeather(){
       keys.forEach(function(k,i){
         var h=list[i]&&list[i].hourly;
         if(!h||!h.time)return;
-        var s={t:[],temp:[],prob:[],code:[]};
+        var s={t:[],temp:[],prob:[],code:[],feels:[],snow:[],wind:[]};
         h.time.forEach(function(t,j){
           if(!dates[t.slice(0,10)])return;
           s.t.push(t);
@@ -1860,6 +1924,10 @@ function fetchWeather(){
           s.prob.push(h.precipitation_probability?
             h.precipitation_probability[j]:null);
           s.code.push(h.weather_code?h.weather_code[j]:null);
+          s.feels.push(h.apparent_temperature?
+            h.apparent_temperature[j]:null);
+          s.snow.push(h.snowfall?h.snowfall[j]:null);
+          s.wind.push(h.wind_speed_10m?h.wind_speed_10m[j]:null);
         });
         places[k]=s;
       });
@@ -1875,12 +1943,112 @@ function fetchWeather(){
       wxUpdateLine();
     });
 }
-/* 開 app 時更新：cache 未夠 1 小時就唔上網，慳 data */
+/* 開 app 時更新：cache 未夠 1 小時就唔上網，慳 data；
+   舊版 cache 冇詳細欄位就照更新，補返體感／降雪／風速 */
 (function(){
-  var fresh=wxData&&wxData.fetchedAt&&
+  var fresh=wxData&&wxData.fetchedAt&&wxHasDetail()&&
     Date.now()-wxData.fetchedAt<60*60*1000;
   if(!fresh)fetchWeather();
 })();
+/* ---------- 詳細天氣彈出層 ----------
+   㩒標籤顯示該地點該日 24 小時逐小時預報，標籤嗰個鐘 highlight
+   並捲到中間；返回鍵（layer 系統）、關閉掣、㩒背景、Esc 都關得。
+   時間係日本當地時間（預報用 Asia/Tokyo），頁腳註明來源同更新時間。 */
+var wxDetailTrigger=null;
+function wxNum(v,fmt){
+  if(v==null||isNaN(v))return '<span class="wx-num dim">—</span>';
+  return '<span class="wx-num">'+fmt(v)+"</span>";
+}
+function openWxDetail(key,stamp,trigger){
+  var date=stamp.slice(0,10),day=fmtDay(date);
+  var s=wxData&&wxData.places?wxData.places[key]:null;
+  var rows=[];
+  if(s)s.t.forEach(function(t,i){
+    if(t.slice(0,10)!==date)return;
+    rows.push({hour:t.slice(11,16),hl:t===stamp,
+      temp:s.temp[i],prob:s.prob?s.prob[i]:null,
+      code:s.code?s.code[i]:null,feels:s.feels?s.feels[i]:null,
+      snow:s.snow?s.snow[i]:null,wind:s.wind?s.wind[i]:null});
+  });
+  document.getElementById("wxTitle").textContent=
+    WX_PLACES[key].label+" 詳細天氣";
+  var sub=day.label+"（"+day.week+"）";
+  var temps=rows.map(function(r){return r.temp;})
+    .filter(function(v){return v!=null;});
+  if(temps.length)sub+=" · 最高 "+Math.round(Math.max.apply(null,temps))+
+    "°C / 最低 "+Math.round(Math.min.apply(null,temps))+"°C";
+  var probs=rows.map(function(r){return r.prob;})
+    .filter(function(v){return v!=null;});
+  if(probs.length)sub+=" · 降水機率最高 "+
+    Math.round(Math.max.apply(null,probs))+"%";
+  var snowTotal=rows.reduce(function(a,r){return a+(r.snow||0);},0);
+  if(snowTotal>=0.05)sub+=" · 全日降雪約 "+
+    (Math.round(snowTotal*10)/10)+" cm";
+  document.getElementById("wxSub").textContent=sub;
+  var body=document.getElementById("wxBody");
+  if(!rows.length){
+    body.innerHTML='<p class="wx-empty">呢日暫時冇預報資料，'+
+      '上網更新後再試。</p>';
+  }else{
+    body.innerHTML='<div class="wx-cols" aria-hidden="true">'+
+      "<span>時間</span><span>天氣</span><span>溫度</span><span>體感</span>"+
+      "<span>降水機率</span><span>降雪 cm</span><span>風速 km/h</span></div>"+
+      rows.map(function(r){
+        var code=r.code==null?3:r.code;
+        return '<div class="wx-row'+(r.hl?" hl":"")+'"'+
+          (r.hl?' data-wx-hl="1"':"")+">"+
+          '<span class="wx-hour">'+r.hour+"</span>"+
+          '<span class="wx-cond">'+wxIconSvg(code)+"<span>"+
+            esc(WX_DESC[code]||"")+"</span></span>"+
+          wxNum(r.temp,function(v){return Math.round(v)+"°";})+
+          wxNum(r.feels,function(v){return Math.round(v)+"°";})+
+          wxNum(r.prob,function(v){return Math.round(v)+"%";})+
+          wxNum(r.snow,function(v){
+            return v<0.05?"0":String(Math.round(v*10)/10);})+
+          wxNum(r.wind,function(v){return String(Math.round(v));})+
+          "</div>";
+      }).join("");
+  }
+  var foot="資料來源：Open-Meteo · 時間為日本當地時間";
+  if(wxData&&wxData.fetchedAt){
+    var d=new Date(wxData.fetchedAt);
+    function p(x){return (x<10?"0":"")+x;}
+    foot+="<br>"+(wxOffline?"離線顯示上次更新：":"更新：")+
+      (d.getMonth()+1)+"月"+d.getDate()+"日 "+
+      p(d.getHours())+":"+p(d.getMinutes());
+  }
+  document.getElementById("wxFoot").innerHTML=foot;
+  wxDetailTrigger=trigger||null;
+  var ov=document.getElementById("wxOverlay");
+  ov.hidden=false;
+  document.body.style.overflow="hidden";
+  layerOpened("wxDetail",closeWxDetail);
+  document.getElementById("wxClose").focus();
+  var hl=body.querySelector("[data-wx-hl]");
+  if(hl)hl.scrollIntoView({block:"center"});
+  else body.scrollTop=0;
+}
+function closeWxDetail(){
+  layerClosed("wxDetail");
+  document.getElementById("wxOverlay").hidden=true;
+  document.body.style.overflow="";
+  if(wxDetailTrigger&&wxDetailTrigger.focus)wxDetailTrigger.focus();
+  wxDetailTrigger=null;
+}
+document.addEventListener("click",function(ev){
+  var tag=ev.target.closest?ev.target.closest("[data-wx]"):null;
+  if(!tag||tag.hidden)return;
+  var parts=tag.getAttribute("data-wx").split("|");
+  openWxDetail(parts[0],parts[1],tag);
+});
+document.getElementById("wxClose").addEventListener("click",closeWxDetail);
+document.getElementById("wxOverlay").addEventListener("click",function(ev){
+  if(ev.target===this)closeWxDetail();
+});
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Escape"&&!document.getElementById("wxOverlay").hidden)
+    closeWxDetail();
+});
 function mainItemHtml(it){
   var kind=KIND_LABEL[it.kind]?it.kind:"other";
   var detail="";
