@@ -188,6 +188,10 @@ h2{font-family:"Noto Serif TC",serif;font-size:1.4rem;margin:0 0 4px}
   color:var(--ink);font-size:.82rem;font-weight:800;white-space:nowrap;
   font-variant-numeric:tabular-nums}
 .wx-tag[hidden]{display:none}
+a.wx-tag{text-decoration:none;cursor:pointer;min-height:32px}
+a.wx-tag:hover{border-color:var(--teal);color:var(--teal)}
+a.wx-tag:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.wx-tag .wx-ext{color:var(--teal);font-weight:900}
 .wx-tag svg{flex:none;width:16px;height:16px;color:var(--teal)}
 .wx-tag .wx-place{color:var(--muted);font-weight:700}
 .wx-updated{color:var(--muted);font-size:.82rem;font-weight:700;margin:-6px 2px 12px}
@@ -1654,7 +1658,8 @@ function hotelAddressHtml(it){
     '<span class="copy-feedback" aria-live="polite"></span></div></div></details>';
 }
 /* ---------- 天氣預報（Open-Meteo，分享版自己上網攞，唔經主 app 同步） ----------
-   每個有地點嘅行程項旁加細標籤：地點＋圖示＋當時溫度＋降雨／降雪機率。
+   每個有地點嘅行程項旁加細標籤：地點＋圖示＋當時溫度＋降雨／降雪機率；
+   標籤係連結，㩒落去新分頁開 Open-Meteo 詳細預報頁（該地點座標＋日期）。
    地點判定：有 location 用 location；交通冇 location 就用目的地（to）
    同到達時間（例如新幹線去到輕井澤顯示輕井澤天氣）；航班 location
    係成田，去程用抵達時間、回港用出發時間；退房卡用酒店地點同退房時間。
@@ -1761,9 +1766,21 @@ function wxTagInner(key,stamp){
   var title=WX_PLACES[key].label+" "+day.label+" "+stamp.slice(11,16)+
     " 預報："+(WX_DESC[code]||"")+" "+Math.round(w.temp)+"°C"+
     (w.prob==null?"":"，"+probLabel+"機率 "+Math.round(w.prob)+"%");
-  return {title:title,html:'<span class="wx-place">'+esc(WX_PLACES[key].label)+
+  return {title:title+"（㩒入睇 Open-Meteo 詳細預報）",
+    html:'<span class="wx-place">'+esc(WX_PLACES[key].label)+
     "</span>"+wxIconSvg(code)+"<span>"+Math.round(w.temp)+"°C"+
-    (w.prob==null?"":" · "+probLabel+" "+Math.round(w.prob)+"%")+"</span>"};
+    (w.prob==null?"":" · "+probLabel+" "+Math.round(w.prob)+"%")+
+    '</span><span class="wx-ext" aria-hidden="true">↗</span>'};
+}
+/* 詳細預報頁：Open-Meteo 官方頁，帶該地點座標同該日日期，
+   逐小時溫度／降水機率／降雪／風速圖表（16 日範圍包埋嗰日） */
+function wxDetailUrl(key,stamp){
+  var p=WX_PLACES[key],date=stamp.slice(0,10);
+  return "https://open-meteo.com/en/docs#latitude="+p.lat+
+    "&longitude="+p.lon+
+    "&hourly=temperature_2m,precipitation_probability,weather_code,snowfall,wind_speed_10m"+
+    "&timezone=Asia%2FTokyo&forecast_days=16"+
+    "&start_date="+date+"&end_date="+addDaysStr(date,1);
 }
 /* 標籤 placeholder：有 cache 即時填，冇就隱藏，等上網攞到先填入，
    唔使重新渲染成個行程（唔會摺返已展開嘅地址、唔跳版面位置） */
@@ -1771,9 +1788,14 @@ function weatherTagHtml(it,variant){
   var pt=wxPointFor(it,variant);
   if(!pt)return "";
   var filled=wxTagInner(pt.key,pt.stamp);
-  return '<span class="wx-tag" data-wx="'+pt.key+"|"+pt.stamp+'"'+
+  var day=fmtDay(pt.stamp.slice(0,10));
+  return '<a class="wx-tag" data-wx="'+pt.key+"|"+pt.stamp+'"'+
+    ' href="'+esc(wxDetailUrl(pt.key,pt.stamp))+'"'+
+    ' target="_blank" rel="noopener"'+
+    ' aria-label="'+esc(WX_PLACES[pt.key].label+" "+day.label+
+      " 詳細天氣預報（Open-Meteo，新分頁開啟）")+'"'+
     (filled?' title="'+esc(filled.title)+'"':" hidden")+">"+
-    (filled?filled.html:"")+"</span>";
+    (filled?filled.html:"")+"</a>";
 }
 function wxFillTags(){
   document.querySelectorAll("[data-wx]").forEach(function(el){
